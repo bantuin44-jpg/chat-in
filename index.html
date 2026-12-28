@@ -89,7 +89,7 @@ const CONFIG = {
 const $ = id => document.getElementById(id);
 firebase.initializeApp(CONFIG);
 const auth = firebase.auth(), db = firebase.database(), R = p => db.ref(p), NOW = firebase.database.ServerValue.TIMESTAMP;
-let uid, me, chats = {}, users = {}, cur, msgs = {}, shown, reply, edit, rec, typingTimer, off = [], msgRef;
+let uid, me = {}, chats = {}, users = {}, cur, msgs = {}, shown, reply, edit, rec, typingTimer, off = [], msgRef;
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const fail = e => alert('Gagal: ' + e.message);
@@ -158,11 +158,36 @@ function enter() {
     R('users/' + uid).onDisconnect().update({online: false, seen: NOW});
     R('users/' + uid).update({online: true});
   });
-  R('users').on('value', s => { users = s.val() || {}; me = users[uid] || {}; $('myname').textContent = (me.name || ''); drawList(); drawHead(); }, fail);
+  need(uid);
+  migrate().catch(e => console.warn(e)).then(() => {
+    R('prefs/' + uid).on('value', x => { myPref = x.val() || {}; syncMe(); }, fail);
+    R('blocks/' + uid).on('value', x => { myBlock = x.val() || {}; syncMe(); }, fail);
+  });
   R('userChats/' + uid).on('child_added', s => listen(s.key), fail);
   R('userChats/' + uid).on('child_removed', s => { R('chats/' + s.key).off(); delete chats[s.key]; if (cur === s.key) location.reload(); drawList(); });
   if (window.Notification) Notification.requestPermission();
   $('auth').classList.add('hide'); $('app').classList.remove('hide');
+}
+
+// Data pengguna diambil satu per satu; setelan dan daftar blokir hanya bisa dibaca pemiliknya
+const watched = {}; let myPref = {}, myBlock = {};
+function syncMe() { me = {...users[uid], pref: myPref, block: myBlock}; $('myname').textContent = me.name || ''; drawList(); drawHead(); }
+function need(id) {
+  return watched[id] ||= new Promise(ok => R('users/' + id).on('value', s => queueMicrotask(() => {
+    const first = !users[id]; users[id] = s.val() || {};
+    if (id === uid) syncMe(); else { drawList(); drawHead(); if (first && cur) drawMsgs(); }
+    ok();
+  }), () => ok()));
+}
+const dmId = o => [uid, o].sort().join('_');
+async function setBlock(o, on) {
+  await R(`blocks/${uid}/${o}`).set(on ? true : null);
+  if ((await R(`chats/${dmId(o)}`).get()).exists()) await R(`chats/${dmId(o)}/blocked/${uid}`).set(on ? true : null);
+}
+async function migrate() {
+  const old = (await R('users/' + uid).get()).val() || {};
+  if (old.pref) { await R('prefs/' + uid).update(old.pref); await R(`users/${uid}/pref`).remove(); }
+  if (old.block) { for (const o of Object.keys(old.block)) await setBlock(o, true); await R(`users/${uid}/block`).remove(); }
 }
 
 function listen(id) {
@@ -170,6 +195,7 @@ function listen(id) {
   R('chats/' + id).on('value', s => {
     const c = s.val(); if (!c) return;
     chats[id] = c;
+    Object.keys(c.members || {}).forEach(need);
     const l = c.last;
     if (l && l.t > last && l.from !== uid) {
       last = l.t;
@@ -366,7 +392,7 @@ try { if (localStorage.dark) document.body.classList.add('dark'); } catch {}
 // ====== Fitur tambahan ======
 const pref = i => me?.pref?.[i] || {};
 const peer = i => chats[i] && !chats[i].group ? other(chats[i]) : null;
-const blocked = i => { const o = peer(i); return !!o && !!(me.block?.[o] || users[o]?.block?.[uid]); };
+const blocked = i => { const o = peer(i); return !!o && !!(me.block?.[o] || chats[i].blocked?.[o]); };
 let showArc = false, gotSent = {};
 function box(title) { const d = $('box'); d.innerHTML = `<b>${esc(title)}</b><div></div><button>Tutup</button>`; d.lastChild.onclick = () => d.close(); if (!d.open) d.showModal(); return d.children[1]; }
 function btn(el, text, fn) { const b = document.createElement('button'); b.textContent = text; b.onclick = fn; el.append(b); }
@@ -386,6 +412,7 @@ drawList = () => {
     if (l && l.from !== uid && l.t > (c.got?.[uid] || 0) && gotSent[i] !== l.t) { gotSent[i] = l.t; R(`chats/${i}/got/${uid}`).set(NOW).catch(() => {}); } }
 };
 drawMsgs = () => {
+  Object.values(msgs || {}).forEach(m => m?.from && need(m.from));
   msgs0(); const c = chats[cur]; if (!c) return;
   const others = Object.keys(c.members).filter(k => k !== uid);
   $('msgs').querySelectorAll('.m').forEach(el => {
@@ -400,11 +427,11 @@ post = async (i, data) => { if (blocked(i)) throw new Error('Kontak ini diblokir
 // Menu chat
 function chatMenu() {
   if (!cur) return; const id = cur, p = pref(id), o = peer(id);
-  const set = k => () => R(`users/${uid}/pref/${id}/${k}`).set(!p[k]).catch(fail);
+  const set = k => () => R(`prefs/${uid}/${id}/${k}`).set(!p[k]).catch(fail);
   const l = [[p.pin ? 'Lepas pin' : 'Pin', set('pin')], [p.arc ? 'Keluarkan dari arsip' : 'Arsipkan', set('arc')], [p.mute ? 'Bunyikan' : 'Bisukan', set('mute')],
     ['📍 Lokasi', () => navigator.geolocation.getCurrentPosition(g => post(id, {text: `📍 https://maps.google.com/?q=${g.coords.latitude.toFixed(6)},${g.coords.longitude.toFixed(6)}`}).catch(fail), fail)]];
   if (o) l.push(
-    [me.block?.[o] ? 'Buka blokir' : 'Blokir', () => R(`users/${uid}/block/${o}`).set(me.block?.[o] ? null : true).catch(fail)]);
+    [me.block?.[o] ? 'Buka blokir' : 'Blokir', () => setBlock(o, !me.block?.[o]).catch(fail)]);
   if (chats[id].group && chats[id].admin === uid) l.push(['Foto grup', () => pick(async f => { try { await R(`chats/${id}/photo`).set(await shrink(f)); } catch (e) { fail(e); } })]);
   l.push(['Lapor', () => { const why = prompt('Alasan laporan:'); if (why) R('reports').push({by: uid, chat: id, target: o || id, why: why.slice(0, 300), t: NOW}).then(() => alert('Laporan terkirim.')).catch(fail); }]);
   actions(l);
@@ -424,10 +451,10 @@ async function showStatus() {
   d.innerHTML = '<header><b class="g">Status</b><button class="x" aria-label="Tutup">✕</button></header><div class="body"><p class="empty">Memuat…</p></div>';
   d.querySelector('.x').onclick = () => d.close();
   if (!d.open) d.showModal();
-  const ids = [...new Set([uid, ...Object.keys(chats).map(peer).filter(o => o && !me.block?.[o] && !users[o]?.block?.[uid])])];
+  const ids = [...new Set([uid, ...Object.keys(chats).filter(c => !blocked(c)).map(peer).filter(Boolean)])];
   let all;
   try {
-    all = await Promise.all(ids.map(async i => [i, Object.entries((await R('status/' + i).get()).val() || {})
+    all = await Promise.all(ids.map(async i => [i, Object.entries((await R('status/' + i).get().catch(() => null))?.val() || {})
       .map(([k, s]) => ({...s, k})).filter(s => Date.now() - s.t < 864e5).sort((a, b) => a.t - b.t)]));
   } catch (e) { d.close(); return fail(e); }
   const body = d.querySelector('.body'); body.innerHTML = '';
@@ -500,6 +527,7 @@ function view(i, list) {
 async function admin() {
   try {
     if (!(await R('admins/' + uid).get()).val()) return alert('Anda bukan admin. UID Anda: ' + uid);
+    Object.assign(users, (await R('users').get()).val() || {});
     const all = Object.values((await R('reports').get()).val() || {}).reverse(), el = box(`Laporan (${all.length}), pengguna (${Object.keys(users).length})`);
     all.forEach(r => el.insertAdjacentHTML('beforeend', `<p><small>${clock(r.t)}</small><br><b>${esc(users[r.by]?.name)}</b> melaporkan <b>${esc(users[r.target]?.name || r.target)}</b>: ${esc(r.why)}</p>`));
   } catch (e) { fail(e); }
@@ -572,6 +600,7 @@ function incoming() {
   ref.on('value', async s => {
     const v = s.val(); if (!v) return $('ring').open && $('ring').close('');
     if ($('ring').open || v.answer || pc || Date.now() - v.t > 60000) return;
+    await need(v.from);
     if (me.block?.[v.from] || !(await ask(`${v.video ? 'Panggilan video' : 'Panggilan suara'} dari ${users[v.from]?.name || 'Pengguna'}`))) return ref.remove();
     try {
       if (!(await ref.get()).exists()) return;
