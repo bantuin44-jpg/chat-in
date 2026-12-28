@@ -31,9 +31,9 @@ header{display:flex;gap:6px;align-items:center;padding:10px;border-bottom:1px so
 
 <div id="auth">
  <h1>Chat-IN</h1><small id="info">Memuat…</small>
- <div id="s1" class="step hide"><p>Selamat datang. Dengan melanjutkan, Anda setuju nomor HP diproses untuk verifikasi.</p><button class="p" id="agree">Setuju dan lanjutkan</button></div>
- <div id="s2" class="step hide"><input id="phone" type="tel" autocomplete="tel" placeholder="Nomor HP, mis. 0812…"><button class="p" id="sendotp">Kirim kode SMS</button></div>
- <div id="s3" class="step hide"><input id="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6 digit kode"><button class="p" id="verify">Verifikasi</button><button id="change">Ganti nomor / kirim ulang</button></div>
+ <div id="s1" class="step hide"><p>Selamat datang. Dengan melanjutkan, Anda setuju email diproses untuk verifikasi.</p><button class="p" id="agree">Setuju dan lanjutkan</button></div>
+ <div id="s2" class="step hide"><input id="em" type="email" autocomplete="email" placeholder="Email"><input id="pw" type="password" placeholder="Kata sandi (min. 6)"><button class="p" id="login">Masuk</button><button id="reg">Daftar akun baru</button><button id="forgot">Lupa kata sandi</button></div>
+ <div id="s3" class="step hide"><button class="p" id="verify">Saya sudah verifikasi</button><button id="resend">Kirim ulang email</button><button id="change">Ganti email</button></div>
  <div id="s4" class="step hide"><label for="photo">Foto profil (boleh dilewati)</label><input id="photo" type="file" accept="image/*"><input id="nm" maxlength="40" placeholder="Nama Anda"><button class="p" id="save">Selesai</button></div>
  <div id="captcha"></div>
 </div>
@@ -78,30 +78,34 @@ const fail = e => alert('Gagal: ' + e.message);
 const clock = t => t ? new Date(t).toLocaleString('id-ID', {day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit'}) : '';
 function watch(ref, fn) { const f = ref.on('value', s => fn(s.val()), () => {}); off.push(() => ref.off('value', f)); }
 
-// ---------- Daftar: nomor HP > OTP > profil ----------
+// ---------- Daftar: email > verifikasi > profil ----------
 auth.languageCode = 'id';
-let confirmation, captcha, entered;
+let entered;
 function step(n, text) { [1,2,3,4].forEach(i => $('s' + i).classList.toggle('hide', i !== n)); $('info').textContent = text; }
-function phoneNo(v) {
-  let d = v.replace(/[^\d+]/g, '');
-  if (d.startsWith('0')) d = '+62' + d.slice(1);
-  else if (d.startsWith('8')) d = '+62' + d;
-  else if (!d.startsWith('+')) d = '+' + d;
-  return /^\+\d{9,15}$/.test(d) ? d : null;
-}
-$('agree').onclick = () => step(2, 'Masukkan nomor HP Anda.');
-$('change').onclick = () => step(2, 'Masukkan nomor HP Anda.');
-$('sendotp').onclick = async () => {
-  const n = phoneNo($('phone').value); if (!n) return alert('Nomor HP tidak valid.');
-  $('sendotp').disabled = true;
+const emailKey = v => v.trim().toLowerCase().replace(/\./g, ',');
+const sendMail = () => auth.currentUser.sendEmailVerification().then(() => alert('Link verifikasi dikirim. Cek Inbox atau folder Spam.')).catch(fail);
+$('agree').onclick = () => step(2, 'Masuk atau daftar dengan email.');
+$('login').onclick = () => auth.signInWithEmailAndPassword($('em').value.trim(), $('pw').value).catch(() => alert('Email atau kata sandi salah.'));
+$('reg').onclick = () => auth.createUserWithEmailAndPassword($('em').value.trim(), $('pw').value).then(sendMail).catch(fail);
+$('forgot').onclick = () => auth.sendPasswordResetEmail($('em').value.trim()).then(() => alert('Cek email Anda untuk mengatur ulang kata sandi.')).catch(fail);
+$('resend').onclick = sendMail;
+$('change').onclick = () => auth.signOut().then(() => location.reload());
+$('verify').onclick = async () => {
   try {
-    captcha ||= new firebase.auth.RecaptchaVerifier('captcha', {size: 'invisible'});
-    confirmation = await auth.signInWithPhoneNumber(n, captcha);
-    step(3, 'Kode dikirim ke ' + n);
-  } catch (e) { captcha?.clear(); captcha = null; $('captcha').innerHTML = ''; fail(e); }
-  $('sendotp').disabled = false;
+    await auth.currentUser.reload();
+    if (!auth.currentUser.emailVerified) return alert('Belum terverifikasi. Klik link di email Anda dulu.');
+    await auth.currentUser.getIdToken(true);
+    proceed(auth.currentUser);
+  } catch (e) { fail(e); }
 };
-$('verify').onclick = () => confirmation.confirm($('otp').value.trim()).catch(() => alert('Kode salah atau kedaluwarsa.'));
+async function proceed(u) {
+  uid = u.uid;
+  try {
+    await u.getIdToken(true);
+    await R('emails/' + emailKey(u.email)).set(uid);
+    if ((await R(`users/${uid}/name`).get()).exists()) enter(); else step(4, 'Lengkapi profil Anda.');
+  } catch (e) { $('info').textContent = 'Gagal memuat akun: ' + e.message; }
+}
 function shrink(file) {
   return new Promise((ok, no) => {
     const img = new Image(), url = URL.createObjectURL(file);
@@ -122,14 +126,11 @@ $('save').onclick = async () => {
   } catch (e) { fail(e); }
 };
 
-auth.onAuthStateChanged(async u => {
-  if (u && !u.phoneNumber) return auth.signOut();
+auth.onAuthStateChanged(u => {
+  if (u && !u.email) return auth.signOut();
   if (!u) return step(1, 'Pesan singkat untuk keluarga dan teman.');
-  uid = u.uid;
-  try {
-    await R('phones/' + u.phoneNumber).set(uid);
-    if ((await R(`users/${uid}/name`).get()).exists()) enter(); else step(4, 'Lengkapi profil Anda.');
-  } catch (e) { $('info').textContent = 'Gagal memuat akun: ' + e.message; }
+  if (!u.emailVerified) return step(3, 'Klik link verifikasi yang dikirim ke ' + u.email);
+  proceed(u);
 });
 function enter() {
   if (entered) return; entered = true;
@@ -173,7 +174,7 @@ function drawList() {
     .sort((a, b) => (chats[b].last?.t || 0) - (chats[a].last?.t || 0))
     .map(i => { const c = chats[i], n = c.last && c.last.from !== uid && c.last.t > (c.read?.[uid] || 0);
       return `<div class="row ${i === cur ? 'on' : ''}" data-id="${esc(i)}"><div class="av">${avatar(i)}</div><div class="g"><b>${esc(label(i))} ${n ? '🔵' : ''}</b><p>${esc(c.last?.text || 'Belum ada pesan')}</p></div></div>`; }).join('')
-    || '<p style="padding:16px">Tekan 💬 lalu ketik nomor HP teman untuk mulai chat.</p>';
+    || '<p style="padding:16px">Tekan 💬 lalu ketik email teman untuk mulai chat.</p>';
 }
 function drawHead() {
   const c = chats[cur]; if (!c) return;
@@ -274,22 +275,22 @@ $('msgs').onclick = e => {
 
 // ---------- Chat & grup baru ----------
 async function findUser(input) {
-  const n = phoneNo(input), id = n && (await R('phones/' + n).get()).val();
-  if (!id) throw new Error(`Nomor ${input} belum terdaftar di Chat-IN`);
+  const id = (await R('emails/' + emailKey(input)).get()).val();
+  if (!id) throw new Error(`${input.trim()} belum terdaftar di Chat-IN`);
   return id;
 }
 async function link(id, members) { for (const m of members) await R(`userChats/${m}/${id}`).set(true); }
 $('dm').onclick = async () => {
-  const n = prompt('Nomor HP teman:'); if (!n) return;
+  const n = prompt('Email teman:'); if (!n) return;
   try {
-    const o = await findUser(n); if (o === uid) return alert('Itu nomor Anda sendiri.');
+    const o = await findUser(n); if (o === uid) return alert('Itu email Anda sendiri.');
     const id = [uid, o].sort().join('_');
     if (!(await R('chats/' + id).get()).exists()) await R('chats/' + id).set({group: false, members: {[uid]: true, [o]: true}});
     await link(id, [uid, o]); openChat(id);
   } catch (e) { fail(e); }
 };
 $('grp').onclick = async () => {
-  const name = prompt('Nama grup:')?.trim(), list = name && prompt('Nomor HP anggota, pisahkan dengan koma:');
+  const name = prompt('Nama grup:')?.trim(), list = name && prompt('Email anggota, pisahkan dengan koma:');
   if (!list) return;
   try {
     const ids = [uid, ...await Promise.all(list.split(',').filter(x => x.trim()).map(findUser))];
@@ -299,7 +300,7 @@ $('grp').onclick = async () => {
   } catch (e) { fail(e); }
 };
 $('add').onclick = async () => {
-  const n = prompt('Nomor HP anggota baru:'); if (!n) return;
+  const n = prompt('Email anggota baru:'); if (!n) return;
   try { const o = await findUser(n); await R(`chats/${cur}/members/${o}`).set(true); await link(cur, [o]); } catch (e) { fail(e); }
 };
 $('leave').onclick = async () => {
