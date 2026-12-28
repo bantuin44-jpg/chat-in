@@ -158,7 +158,7 @@ function listen(id) {
     const l = c.last;
     if (l && l.t > last && l.from !== uid) {
       last = l.t;
-      if (document.hidden && window.Notification?.permission === 'granted') new Notification(label(id), {body: l.text});
+      if (document.hidden && !me?.pref?.[id]?.mute && window.Notification?.permission === 'granted') new Notification(label(id), {body: l.text});
     }
     drawList(); if (id === cur) { drawHead(); drawMsgs(); }
   }, () => {});
@@ -321,4 +321,148 @@ $('back').onclick = () => $('app').classList.remove('open');
 $('find').oninput = drawList; $('search').oninput = drawMsgs;
 $('theme').onclick = () => { try { localStorage.dark = document.body.classList.toggle('dark') ? 1 : ''; } catch {} };
 try { if (localStorage.dark) document.body.classList.add('dark'); } catch {}
-</script></body></html>
+</script><style>dialog{margin:auto;width:min(92vw,380px);max-height:85vh;border:0;border-radius:16px;padding:16px;background:var(--pn);color:var(--tx)}dialog>*{margin-bottom:8px}dialog img,dialog video{max-width:100%}#call video{width:100%;background:#000;border-radius:10px}</style>
+<dialog id="box"></dialog>
+<dialog id="call"><b id="cname"></b><video id="rv" autoplay playsinline></video><video id="lv" autoplay playsinline muted></video><button class="p" id="hang">Akhiri</button></dialog>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+// ====== Fitur tambahan ======
+const pref = i => me?.pref?.[i] || {};
+const peer = i => chats[i] && !chats[i].group ? other(chats[i]) : null;
+const blocked = i => { const o = peer(i); return !!o && !!(me.block?.[o] || users[o]?.block?.[uid]); };
+let showArc = false, gotSent = {};
+function box(title) { const d = $('box'); d.innerHTML = `<b>${esc(title)}</b><div></div><button>Tutup</button>`; d.lastChild.onclick = () => d.close(); if (!d.open) d.showModal(); return d.children[1]; }
+function btn(el, text, fn) { const b = document.createElement('button'); b.textContent = text; b.onclick = fn; el.append(b); }
+function pick(fn) { const f = document.createElement('input'); f.type = 'file'; f.accept = 'image/*'; f.onchange = () => fn(f.files[0]); f.click(); }
+
+// Pin, arsip, bisukan, centang diterima, foto grup
+const list0 = drawList, msgs0 = drawMsgs, av0 = avatar, post0 = post;
+drawList = () => {
+  list0();
+  const rows = [...$('list').querySelectorAll('.row')];
+  rows.reverse().forEach(r => { const p = pref(r.dataset.id);
+    if (!!p.arc !== showArc) return r.remove();
+    if (p.mute) r.querySelector('b').append(' 🔇');
+    if (p.pin) { r.querySelector('b').prepend('📌 '); $('list').prepend(r); } });
+  if (showArc) $('list').insertAdjacentHTML('afterbegin', '<p style="padding:8px 12px"><small>Arsip (buka menu ⋯ untuk kembali)</small></p>');
+  for (const [i, c] of Object.entries(chats)) { const l = c.last;
+    if (l && l.from !== uid && l.t > (c.got?.[uid] || 0) && gotSent[i] !== l.t) { gotSent[i] = l.t; R(`chats/${i}/got/${uid}`).set(NOW).catch(() => {}); } }
+};
+drawMsgs = () => {
+  msgs0(); const c = chats[cur]; if (!c) return;
+  const others = Object.keys(c.members).filter(k => k !== uid);
+  $('msgs').querySelectorAll('.m').forEach(el => {
+    const m = msgs[el.dataset.k], tick = el.querySelector('.t span');
+    if (m && tick && !tick.classList.contains('read') && others.every(o => (c.got?.[o] || 0) >= m.t)) tick.textContent = '✓✓';
+    if (!el.dataset.l && m?.text?.startsWith('📍 ')) { el.dataset.l = 1; el.innerHTML = el.innerHTML.replace(/https:\/\/maps\.google\.com\/\?q=[-\d.,]+/, '<a target="_blank" rel="noopener" href="$&">Buka peta</a>'); }
+  });
+};
+avatar = i => String(chats[i].group && chats[i].photo).startsWith('data:image/') ? `<img src="${esc(chats[i].photo)}" alt="">` : av0(i);
+post = async (i, data) => { if (blocked(i)) throw new Error('Kontak ini diblokir'); return post0(i, data); };
+
+// Menu chat
+function chatMenu() {
+  if (!cur) return; const id = cur, p = pref(id), o = peer(id);
+  const set = k => () => R(`users/${uid}/pref/${id}/${k}`).set(!p[k]).catch(fail);
+  const l = [[p.pin ? 'Lepas pin' : 'Pin', set('pin')], [p.arc ? 'Keluarkan dari arsip' : 'Arsipkan', set('arc')], [p.mute ? 'Bunyikan' : 'Bisukan', set('mute')],
+    ['📍 Lokasi', () => navigator.geolocation.getCurrentPosition(g => post(id, {text: `📍 https://maps.google.com/?q=${g.coords.latitude.toFixed(6)},${g.coords.longitude.toFixed(6)}`}).catch(fail), fail)]];
+  if (o) l.push(['📞 Suara', () => dial(id, false)], ['🎥 Video', () => dial(id, true)],
+    [me.block?.[o] ? 'Buka blokir' : 'Blokir', () => R(`users/${uid}/block/${o}`).set(me.block?.[o] ? null : true).catch(fail)]);
+  if (chats[id].group && chats[id].admin === uid) l.push(['Foto grup', () => pick(async f => { try { await R(`chats/${id}/photo`).set(await shrink(f)); } catch (e) { fail(e); } })]);
+  l.push(['Lapor', () => { const why = prompt('Alasan laporan:'); if (why) R('reports').push({by: uid, chat: id, target: o || id, why: why.slice(0, 300), t: NOW}).then(() => alert('Laporan terkirim.')).catch(fail); }]);
+  actions(l);
+}
+
+// Status 24 jam
+const addStatus = data => R('status/' + uid).push({...data, t: NOW}).then(showStatus).catch(fail);
+async function showStatus() {
+  const el = box('Status 24 jam');
+  btn(el, '+ Teks', () => { const t = prompt('Status Anda:'); if (t) addStatus({text: t.slice(0, 200)}); });
+  btn(el, '+ Foto', () => pick(f => { if (f.size > 700000) return alert('Maksimal 700 KB.'); const r = new FileReader(); r.onload = () => addStatus({img: r.result}); r.readAsDataURL(f); }));
+  const ids = new Set([uid, ...Object.keys(chats).map(peer).filter(o => o && !me.block?.[o] && !users[o]?.block?.[uid])]);
+  for (const i of ids) try {
+    Object.values((await R('status/' + i).get()).val() || {}).filter(s => Date.now() - s.t < 864e5).forEach(s =>
+      el.insertAdjacentHTML('beforeend', `<p><b>${esc(users[i]?.name)}</b> <small>${clock(s.t)}</small><br>${esc(s.text)}${String(s.img).startsWith('data:image/') ? `<img src="${esc(s.img)}" alt="">` : ''}</p>`));
+  } catch (e) { fail(e); }
+}
+
+// Panel admin
+async function admin() {
+  try {
+    if (!(await R('admins/' + uid).get()).val()) return alert('Anda bukan admin. UID Anda: ' + uid);
+    const all = Object.values((await R('reports').get()).val() || {}).reverse(), el = box(`Laporan (${all.length}), pengguna (${Object.keys(users).length})`);
+    all.forEach(r => el.insertAdjacentHTML('beforeend', `<p><small>${clock(r.t)}</small><br><b>${esc(users[r.by]?.name)}</b> melaporkan <b>${esc(users[r.target]?.name || r.target)}</b>: ${esc(r.why)}</p>`));
+  } catch (e) { fail(e); }
+}
+
+// Menu utama: status, QR, broadcast
+function mainMenu() {
+  const el = box('Menu');
+  btn(el, 'Status', showStatus);
+  btn(el, 'QR saya', () => { const q = box('Pindai untuk chat dengan saya'); new QRCode(q, {text: location.origin + location.pathname + '?add=' + encodeURIComponent(auth.currentUser.email), width: 220, height: 220}); });
+  btn(el, 'Broadcast', () => { const b = box('Broadcast'); Object.keys(chats).filter(peer).forEach(i => b.insertAdjacentHTML('beforeend', `<label style="display:block"><input type="checkbox" style="width:auto" value="${esc(i)}"> ${esc(label(i))}</label>`));
+    btn(b, 'Kirim ke yang dipilih', async () => { const to = [...b.querySelectorAll(':checked')].map(x => x.value), text = to.length && prompt('Pesan:'); if (!text) return;
+      try { for (const i of to) await post(i, {text}); $('box').close(); } catch (e) { fail(e); } }); });
+  btn(el, 'Ganti foto profil', () => pick(async f => { try { await R(`users/${uid}/photo`).set(await shrink(f)); } catch (e) { fail(e); } }));
+  btn(el, showArc ? 'Kembali ke chat' : 'Lihat arsip', () => { showArc = !showArc; drawList(); $('box').close(); });
+  btn(el, 'Panel admin', admin);
+}
+
+// Panggilan WebRTC (sinyal lewat Realtime Database)
+let pc, stream, callRef;
+function endCall(remove = true) {
+  if (callRef) { callRef.off('value'); if (remove) callRef.remove().catch(() => {}); }
+  pc?.close(); stream?.getTracks().forEach(t => t.stop()); pc = stream = callRef = null; $('call').close();
+}
+async function setup(video, name) {
+  pc = new RTCPeerConnection({iceServers: [{urls: 'stun:stun.l.google.com:19302'}]});
+  pc.ontrack = e => $('rv').srcObject = e.streams[0];
+  stream = await navigator.mediaDevices.getUserMedia({audio: true, video});
+  stream.getTracks().forEach(t => pc.addTrack(t, stream));
+  $('lv').srcObject = stream; $('lv').hidden = !video; $('cname').textContent = name; $('call').showModal();
+}
+async function local(desc) {
+  await pc.setLocalDescription(desc);
+  await new Promise(ok => { if (pc.iceGatheringState === 'complete') return ok(); pc.onicegatheringstatechange = () => pc.iceGatheringState === 'complete' && ok(); setTimeout(ok, 3000); });
+  return {type: pc.localDescription.type, sdp: pc.localDescription.sdp};
+}
+async function dial(id, video) {
+  if (pc || blocked(id)) return alert('Tidak bisa memanggil sekarang.');
+  try {
+    const ref = R('calls/' + peer(id));
+    if ((await ref.get()).exists()) return alert('Teman sedang dalam panggilan lain.');
+    await setup(video, 'Memanggil ' + label(id));
+    const offer = await local(await pc.createOffer()); if (!pc) return;
+    callRef = ref; await ref.set({from: uid, video, offer, t: NOW}); ref.onDisconnect().remove();
+    ref.on('value', s => { const v = s.val(); if (!v || v.from !== uid) return endCall(false); if (v.answer && !pc.remoteDescription) pc.setRemoteDescription(v.answer).catch(fail); });
+  } catch (e) { endCall(); fail(e); }
+}
+function incoming() {
+  const ref = R('calls/' + uid); ref.onDisconnect().remove();
+  ref.on('value', async s => {
+    const v = s.val(); if (!v || v.answer || pc || Date.now() - v.t > 60000) return;
+    if (me.block?.[v.from] || !confirm(`${v.video ? 'Panggilan video' : 'Panggilan suara'} dari ${users[v.from]?.name || 'Pengguna'}. Angkat?`)) return ref.remove();
+    try {
+      if (!(await ref.get()).exists()) return;
+      await setup(v.video, users[v.from]?.name); await pc.setRemoteDescription(v.offer);
+      const answer = await local(await pc.createAnswer());
+      if (!(await ref.get()).exists()) return endCall(false);
+      await ref.update({answer}); callRef = R('calls/' + uid);
+      callRef.on('value', x => x.exists() || endCall(false));
+    } catch (e) { ref.remove(); endCall(false); fail(e); }
+  });
+}
+$('hang').onclick = () => endCall(); $('call').oncancel = e => e.preventDefault();
+
+// Tombol baru, panggilan masuk, dan tautan QR
+$('theme').insertAdjacentHTML('afterend', '<button id="more" title="Menu">⋯</button>'); $('more').onclick = mainMenu;
+$('leave').insertAdjacentHTML('afterend', '<button id="cm" title="Opsi chat">⋮</button>'); $('cm').onclick = chatMenu;
+const enter0 = enter;
+enter = () => { if (entered) return; enter0(); incoming();
+  const add = new URLSearchParams(location.search).get('add');
+  if (add && confirm('Mulai chat dengan ' + add + '?')) findUser(add).then(async o => { if (o === uid) return; const id = [uid, o].sort().join('_');
+    if (!(await R('chats/' + id).get()).exists()) await R('chats/' + id).set({group: false, members: {[uid]: true, [o]: true}});
+    await link(id, [uid, o]); openChat(id); }).catch(fail);
+};
+</script>
+</body></html>
