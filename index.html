@@ -338,6 +338,26 @@ $('find').oninput = drawList; $('search').oninput = drawMsgs;
 $('theme').onclick = () => { try { localStorage.dark = document.body.classList.toggle('dark') ? 1 : ''; } catch {} };
 try { if (localStorage.dark) document.body.classList.add('dark'); } catch {}
 </script><style>dialog{margin:auto;width:min(92vw,380px);max-height:85vh;border:0;border-radius:16px;padding:16px;background:var(--pn);color:var(--tx)}dialog>*{margin-bottom:8px}dialog img,dialog video{max-width:100%}#call video{width:100%;background:#000;border-radius:10px}</style>
+<style>
+#st,#sv{width:min(100vw,440px);height:min(100dvh,760px);max-width:100vw;max-height:100dvh;padding:0;overflow:hidden}
+#st[open],#sv[open]{display:flex;flex-direction:column}#st>*,#sv>*{margin:0}
+#st::backdrop,#sv::backdrop{background:rgba(8,9,24,.75)}
+#st header{padding:14px 16px;font-size:20px}#st header .x:focus{outline:0}#st .body{overflow:auto;flex:1;padding-bottom:12px}
+#st .srow{display:flex;gap:12px;align-items:center;width:100%;text-align:left;padding:10px 16px;border-radius:0}#st .srow:hover{background:var(--me)}
+#st .srow .g,#sv header .g{display:grid}
+.ring{padding:2px;border-radius:18px;border:2px solid transparent}.ring.new{border-color:var(--ac)}.ring.old{border-color:var(--ln)}
+#st .av img,#sv .av img{width:100%;height:100%}
+#st h4{padding:14px 16px 4px;font-size:13px;color:var(--mu)}#st .empty{padding:24px;text-align:center;color:var(--mu)}
+.add{display:flex;gap:8px;align-items:center}#st .add{padding:4px 16px 8px;border-bottom:1px solid var(--ln)}#st .add button{flex:1;border:1px solid var(--ln);border-radius:12px;padding:10px;font-weight:600}
+#sc textarea{width:100%;height:220px;resize:none;border:0;border-radius:14px;padding:20px;background:#4338ca;color:#fff;font:600 22px/1.4 Figtree,sans-serif;text-align:center}#sc textarea::placeholder{color:#c9c6ff}
+#sv{background:#0b0b14;color:#fff}#sv button{color:#fff}#sv small{color:#b9bbd0}
+#sv .bars{display:flex;gap:4px;padding:10px 12px 0}#sv .bars i{flex:1;height:3px;background:#ffffff40;border-radius:3px;overflow:hidden}
+#sv .bars u{display:block;height:100%;width:0;background:#fff}#sv .done u{width:100%}#sv .run u{animation:bar 5s linear forwards}@keyframes bar{to{width:100%}}
+#sv header{background:none;border:0}
+#sv .stage{flex:1;min-height:0;display:grid;place-items:center;cursor:pointer;grid-template:100%/100%}
+#sv .stage img{width:100%;height:100%;object-fit:contain}
+#sv .stage p{width:100%;height:100%;display:grid;align-content:center;padding:28px;text-align:center;font-size:26px;font-weight:600;white-space:pre-wrap;overflow-wrap:anywhere;overflow:auto;background:linear-gradient(160deg,#4338ca,#7c3aed)}
+</style>
 <dialog id="box"></dialog>
 <dialog id="call"><b id="cname"></b><video id="rv" autoplay playsinline></video><video id="lv" autoplay playsinline muted></video><div><button id="mm">Matikan mikrofon</button> <button id="cam">Matikan kamera</button> <button id="hang">Akhiri</button></div></dialog>
 <dialog id="ring"><b id="rtext"></b><p><button id="no">Tolak</button> <button id="yes">Angkat</button></p></dialog>
@@ -390,17 +410,90 @@ function chatMenu() {
   actions(l);
 }
 
-// Status 24 jam
+// ====== Status 24 jam ======
 const addStatus = data => R('status/' + uid).push({...data, t: NOW}).then(showStatus).catch(fail);
+const okImg = v => String(v).startsWith('data:image/');
+const ago = t => { const m = Math.floor((Date.now() - t) / 60000); return m < 1 ? 'Baru saja' : m < 60 ? m + ' menit lalu' : Math.floor(m / 60) + ' jam lalu'; };
+const face = i => okImg(users[i]?.photo) ? `<img src="${esc(users[i].photo)}" alt="">` : esc((users[i]?.name || '?')[0]);
+let seen = {}; try { seen = JSON.parse(localStorage.getItem('st_seen')) || {}; } catch {}
+function dlg(id) { let d = $(id); if (!d) { d = document.createElement('dialog'); d.id = id; document.body.append(d); } return d; }
+
 async function showStatus() {
-  const el = box('Status 24 jam');
-  btn(el, '+ Teks', () => { const t = prompt('Status Anda:'); if (t) addStatus({text: t.slice(0, 200)}); });
-  btn(el, '+ Foto', () => pick(f => { if (f.size > 700000) return alert('Maksimal 700 KB.'); const r = new FileReader(); r.onload = () => addStatus({img: r.result}); r.readAsDataURL(f); }));
-  const ids = new Set([uid, ...Object.keys(chats).map(peer).filter(o => o && !me.block?.[o] && !users[o]?.block?.[uid])]);
-  for (const i of ids) try {
-    Object.values((await R('status/' + i).get()).val() || {}).filter(s => Date.now() - s.t < 864e5).forEach(s =>
-      el.insertAdjacentHTML('beforeend', `<p><b>${esc(users[i]?.name)}</b> <small>${clock(s.t)}</small><br>${esc(s.text)}${String(s.img).startsWith('data:image/') ? `<img src="${esc(s.img)}" alt="">` : ''}</p>`));
-  } catch (e) { fail(e); }
+  $('box').close();
+  const d = dlg('st');
+  d.innerHTML = '<header><b class="g">Status</b><button class="x" aria-label="Tutup">✕</button></header><div class="body"><p class="empty">Memuat…</p></div>';
+  d.querySelector('.x').onclick = () => d.close();
+  if (!d.open) d.showModal();
+  const ids = [...new Set([uid, ...Object.keys(chats).map(peer).filter(o => o && !me.block?.[o] && !users[o]?.block?.[uid])])];
+  let all;
+  try {
+    all = await Promise.all(ids.map(async i => [i, Object.entries((await R('status/' + i).get()).val() || {})
+      .map(([k, s]) => ({...s, k})).filter(s => Date.now() - s.t < 864e5).sort((a, b) => a.t - b.t)]));
+  } catch (e) { d.close(); return fail(e); }
+  const body = d.querySelector('.body'); body.innerHTML = '';
+  const row = (i, list, name, sub, ring) => {
+    const b = document.createElement('button'); b.className = 'srow';
+    b.innerHTML = `<span class="ring ${ring}"><span class="av">${face(i)}</span></span><span class="g"><b>${esc(name)}</b><small>${esc(sub)}</small></span>`;
+    b.onclick = () => list.length ? view(i, list) : composeText();
+    body.append(b);
+  };
+  const head = t => body.insertAdjacentHTML('beforeend', `<h4>${t}</h4>`);
+  const mine = all[0][1];
+  row(uid, mine, 'Status saya', mine.length ? `${mine.length} status · ${ago(mine.at(-1).t)}` : 'Ketuk untuk menambah', mine.length ? 'new' : '');
+  body.insertAdjacentHTML('beforeend', '<div class="add"><button id="stt">✏️ Teks</button><button id="stf">📷 Foto</button></div>');
+  $('stt').onclick = composeText; $('stf').onclick = addPhoto;
+  const others = all.slice(1).filter(([, l]) => l.length).sort((a, b) => b[1].at(-1).t - a[1].at(-1).t);
+  const isNew = ([i, l]) => l.at(-1).t > (seen[i] || 0);
+  for (const [title, group, ring] of [['Terbaru', others.filter(isNew), 'new'], ['Sudah dilihat', others.filter(x => !isNew(x)), 'old']]) {
+    if (!group.length) continue;
+    head(title);
+    group.forEach(([i, l]) => row(i, l, users[i]?.name || 'Pengguna', ago(l.at(-1).t), ring));
+  }
+  if (!others.length) body.insertAdjacentHTML('beforeend', '<p class="empty">Belum ada status dari teman.</p>');
+}
+
+function composeText() {
+  const d = dlg('sc');
+  d.innerHTML = '<textarea maxlength="200" placeholder="Tulis status…"></textarea><div class="add"><small class="g">0/200</small><button class="x">Batal</button><button class="p">Kirim</button></div>';
+  const t = d.querySelector('textarea');
+  t.oninput = () => d.querySelector('small').textContent = t.value.length + '/200';
+  d.querySelector('.x').onclick = () => d.close();
+  d.querySelector('.p').onclick = () => { const v = t.value.trim(); if (!v) return; d.close(); addStatus({text: v}); };
+  d.showModal(); t.focus();
+}
+
+function addPhoto() {
+  pick(f => {
+    const img = new Image(), url = URL.createObjectURL(f);
+    img.onload = () => {
+      const c = document.createElement('canvas'), m = Math.min(1, 1080 / Math.max(img.width, img.height));
+      c.width = img.width * m; c.height = img.height * m;
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+      const data = c.toDataURL('image/jpeg', .8);
+      data.length < 1000000 ? addStatus({img: data}) : alert('Foto terlalu besar.');
+    };
+    img.onerror = () => alert('Foto tidak bisa dibaca.');
+    img.src = url;
+  });
+}
+
+function view(i, list) {
+  const d = dlg('sv'); let n = Math.max(0, list.findIndex(s => s.t > (seen[i] || 0))), timer;
+  const show = () => {
+    clearTimeout(timer);
+    const s = list[n]; if (!s) return d.close();
+    if (i !== uid && s.t > (seen[i] || 0)) { seen[i] = s.t; try { localStorage.setItem('st_seen', JSON.stringify(seen)); } catch {} }
+    d.innerHTML = `<div class="bars">${list.map((_, k) => `<i class="${k < n ? 'done' : k === n ? 'run' : ''}"><u></u></i>`).join('')}</div>
+      <header><span class="av">${face(i)}</span><span class="g"><b>${esc(i === uid ? 'Status saya' : users[i]?.name || 'Pengguna')}</b><small>${esc(ago(s.t))}</small></span>${i === uid ? '<button class="del" title="Hapus">🗑</button>' : ''}<button class="x" aria-label="Tutup">✕</button></header>
+      <div class="stage">${okImg(s.img) ? `<img src="${esc(s.img)}" alt="">` : `<p>${esc(s.text)}</p>`}</div>`;
+    d.querySelector('.x').onclick = () => d.close();
+    d.querySelector('.stage').onclick = e => { n += e.clientX < innerWidth / 3 ? -1 : 1; n = Math.max(0, n); show(); };
+    const del = d.querySelector('.del');
+    if (del) del.onclick = () => { clearTimeout(timer); if (!confirm('Hapus status ini?')) return show(); R(`status/${uid}/${s.k}`).remove().then(() => d.close()).catch(fail); };
+    timer = setTimeout(() => { n++; show(); }, 5000);
+  };
+  d.onclose = () => { clearTimeout(timer); showStatus(); };
+  d.showModal(); show();
 }
 
 // Panel admin
