@@ -173,6 +173,7 @@ function listen(id) {
     const l = c.last;
     if (l && l.t > last && l.from !== uid) {
       last = l.t;
+      if (!me?.pref?.[id]?.mute && !blocked(id)) chime();
       if (document.hidden && !me?.pref?.[id]?.mute && window.Notification?.permission === 'granted') new Notification(label(id), {body: l.text});
     }
     drawList(); if (id === cur) { drawHead(); drawMsgs(); }
@@ -428,8 +429,9 @@ let pc, stream, callRef;
 // Isi server TURN di sini bila panggilan gagal tersambung, contoh: {urls:'turn:host:3478', username:'..', credential:'..'}
 const TURN = [];
 function ask(text) { return new Promise(ok => { const d = $('ring'); $('rtext').textContent = text; d.returnValue = '';
-  $('yes').onclick = () => d.close('y'); $('no').onclick = () => d.close(''); d.onclose = () => ok(d.returnValue === 'y'); d.showModal(); }); }
+  $('yes').onclick = () => d.close('y'); $('no').onclick = () => d.close(''); d.onclose = () => { stopTone(); ok(d.returnValue === 'y'); }; d.showModal(); play(ringtone, 2500); }); }
 function endCall(remove = true) {
+  stopTone(); clearTimeout(noAnswer);
   if (callRef) { callRef.off('value'); if (remove) callRef.remove().catch(() => {}); }
   pc?.close(); stream?.getTracks().forEach(t => t.stop()); pc = stream = callRef = null; $('call').close();
 }
@@ -456,7 +458,8 @@ async function dial(id, video) {
     await setup(video, 'Memanggil ' + label(id));
     const offer = await local(await pc.createOffer()); if (!pc) return;
     callRef = ref; await ref.set({from: uid, video, offer, t: NOW}); ref.onDisconnect().remove();
-    ref.on('value', s => { const v = s.val(); if (!v || v.from !== uid) return endCall(false); if (v.answer && !pc.remoteDescription) pc.setRemoteDescription(v.answer).catch(fail); });
+    play(ringback, 5000); noAnswer = setTimeout(() => { if (pc && !pc.remoteDescription) { endCall(); alert('Tidak dijawab.'); } }, 45000);
+    ref.on('value', s => { const v = s.val(); if (!v || v.from !== uid) return endCall(false); if (v.answer && !pc.remoteDescription) stopTone(), clearTimeout(noAnswer), pc.setRemoteDescription(v.answer).catch(fail); });
   } catch (e) { endCall(); fail(e); }
 }
 function incoming() {
@@ -506,5 +509,16 @@ const sync = () => { const has = !!$('txt').value.trim(); $('send').classList.to
 $('send').textContent = '➤'; $('send').title = 'Kirim'; $('txt').addEventListener('input', sync);
 $('acts').addEventListener('click', sync);
 const clear0 = clearCtx; clearCtx = () => { clear0(); sync(); }; sync();
+
+// ====== Suara ======
+let ac, toneTimer, noAnswer;
+function audio() { ac ||= new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); return ac; }
+['pointerdown', 'keydown'].forEach(e => document.addEventListener(e, audio));
+function beep(freq, at, dur) { const a = audio(), o = a.createOscillator(), g = a.createGain(); o.frequency.value = freq; g.gain.value = .2; o.connect(g).connect(a.destination); o.start(a.currentTime + at); o.stop(a.currentTime + at + dur); }
+function stopTone() { clearInterval(toneTimer); navigator.vibrate?.(0); }
+function play(fn, every) { stopTone(); fn(); toneTimer = setInterval(fn, every); }
+function ringback() { beep(425, 0, 1); }
+function ringtone() { [880, 660, 880].forEach((f, i) => beep(f, i * .45, .35)); navigator.vibrate?.([500, 300, 500]); }
+function chime() { beep(988, 0, .12); beep(1319, .13, .18); navigator.vibrate?.(150); }
 </script>
 </body></html>
