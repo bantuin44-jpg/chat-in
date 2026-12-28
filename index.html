@@ -293,7 +293,7 @@ $('mic').onclick = async () => {
     const stream = await navigator.mediaDevices.getUserMedia({audio: true}), parts = [], id = cur;
     rec = new MediaRecorder(stream);
     rec.ondataavailable = e => parts.push(e.data);
-    rec.onstop = () => { stream.getTracks().forEach(t => t.stop()); $('mic').textContent = '🎤'; if (id === cur) sendBlob(new Blob(parts, {type: rec.mimeType.split(';')[0]}), 'Pesan suara'); rec = null; };
+    rec.onstop = () => { stream.getTracks().forEach(t => t.stop()); $('mic').innerHTML = svg('mic'); if (id === cur) sendBlob(new Blob(parts, {type: rec.mimeType.split(';')[0]}), 'Pesan suara'); rec = null; };
     rec.start(); $('mic').textContent = '⏹️';
   } catch (e) { fail(e); }
 };
@@ -394,7 +394,7 @@ const pref = i => me?.pref?.[i] || {};
 const peer = i => chats[i] && !chats[i].group ? other(chats[i]) : null;
 const blocked = i => { const o = peer(i); return !!o && !!(me.block?.[o] || chats[i].blocked?.[o]); };
 let showArc = false, gotSent = {};
-function box(title) { const d = $('box'); d.innerHTML = `<b>${esc(title)}</b><div></div><button>Tutup</button>`; d.lastChild.onclick = () => d.close(); if (!d.open) d.showModal(); return d.children[1]; }
+function box(title) { const d = $('box'); d.className = ''; d.innerHTML = `<b>${esc(title)}</b><div></div><button>Tutup</button>`; d.lastChild.onclick = () => d.close(); if (!d.open) d.showModal(); return d.children[1]; }
 function btn(el, text, fn) { const b = document.createElement('button'); b.textContent = text; b.onclick = fn; el.append(b); }
 function pick(fn) { const f = document.createElement('input'); f.type = 'file'; f.accept = 'image/*'; f.onchange = () => fn(f.files[0]); f.click(); }
 
@@ -537,17 +537,19 @@ async function admin() {
   } catch (e) { fail(e); }
 }
 
-// Menu utama: status, QR, broadcast
+// Menu utama
 function mainMenu() {
-  const el = box('Menu');
-  btn(el, '👤 Kontak saya', showContacts);
-  btn(el, 'Status', showStatus);
-  btn(el, 'QR saya', () => { const q = box('Pindai untuk chat dengan saya'); new QRCode(q, {text: location.origin + location.pathname + '?add=' + encodeURIComponent(auth.currentUser.email), width: 220, height: 220}); });
-  btn(el, 'Broadcast', () => { const b = box('Broadcast'); Object.keys(chats).filter(peer).forEach(i => b.insertAdjacentHTML('beforeend', `<label style="display:block"><input type="checkbox" style="width:auto" value="${esc(i)}"> ${esc(label(i))}</label>`));
+  const el = box('Menu'); $('box').className = 'menu';
+  el.innerHTML = `<div class="me-card"><span class="av">${face(uid)}</span><span><b>${esc(me.name || '')}</b><small>${esc(auth.currentUser.email)}</small></span></div>`;
+  const item = (icon, text, fn) => { const b = document.createElement('button'); b.className = 'item'; b.innerHTML = svg(icon) + `<span>${text}</span>`; b.onclick = fn; el.append(b); };
+  item('user', 'Kontak saya', showContacts);
+  item('ring', 'Status', showStatus);
+  item('qr', 'QR saya', () => { const q = box('Pindai untuk chat dengan saya'); new QRCode(q, {text: location.origin + location.pathname + '?add=' + encodeURIComponent(auth.currentUser.email), width: 220, height: 220}); });
+  item('cast', 'Broadcast', () => { const b = box('Broadcast'); Object.keys(chats).filter(peer).forEach(i => b.insertAdjacentHTML('beforeend', `<label style="display:block"><input type="checkbox" style="width:auto" value="${esc(i)}"> ${esc(label(i))}</label>`));
     btn(b, 'Kirim ke yang dipilih', async () => { const to = [...b.querySelectorAll(':checked')].map(x => x.value), text = to.length && prompt('Pesan:'); if (!text) return;
       try { for (const i of to) await post(i, {text}); $('box').close(); } catch (e) { fail(e); } }); });
-  btn(el, 'Ganti foto profil', () => pick(async f => { try { await R(`users/${uid}/photo`).set(await shrink(f)); } catch (e) { fail(e); } }));
-  btn(el, 'Panel admin', admin);
+  item('camera', 'Ganti foto profil', () => pick(async f => { try { await R(`users/${uid}/photo`).set(await shrink(f)); $('box').close(); } catch (e) { fail(e); } }));
+  item('shield', 'Panel admin', admin);
 }
 
 // ====== Notifikasi (lewat service worker agar jalan di Android) ======
@@ -691,7 +693,7 @@ const tabs = [...$('tabs').children];
 const tab = n => { showArc = n === 2; tabs.forEach((b, i) => b.classList.toggle('on', i === n)); drawList(); };
 tabs[0].onclick = () => tab(0); tabs[1].onclick = showStatus; tabs[2].onclick = () => tab(2);
 const sync = () => { const has = !!$('txt').value.trim(); $('send').classList.toggle('hide', !has); $('mic').classList.toggle('hide', has); };
-$('send').textContent = '➤'; $('send').title = 'Kirim'; $('txt').addEventListener('input', sync);
+$('send').title = 'Kirim'; $('txt').addEventListener('input', sync);
 $('acts').addEventListener('click', sync);
 const clear0 = clearCtx; clearCtx = () => { clear0(); sync(); }; sync();
 
@@ -705,5 +707,47 @@ function play(fn, every) { stopTone(); fn(); toneTimer = setInterval(fn, every);
 function ringback() { beep(425, 0, 1); }
 function ringtone() { [880, 660, 880].forEach((f, i) => beep(f, i * .45, .35)); navigator.vibrate?.([500, 300, 500]); }
 function chime() { beep(988, 0, .12); beep(1319, .13, .18); navigator.vibrate?.(150); }
+
+// ====== Ikon dan menu ======
+const ICON = {
+  chat: '<path d="M21 11.5a8.4 8.4 0 0 1-12.3 7.4L3 21l2.1-5.7A8.4 8.4 0 1 1 21 11.5z"/>',
+  group: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.3a6.5 6.5 0 0 1 3.5 5.7"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+  moon: '<path d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10z"/>',
+  dots: '<path d="M12 5h.01M12 12h.01M12 19h.01"/>',
+  video: '<rect x="2" y="6" width="14" height="12" rx="3"/><path d="m16 10 6-3v10l-6-3"/>',
+  phone: '<path d="M5 3h4l2 5-2.5 1.5a11 11 0 0 0 6 6L16 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2z"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
+  add: '<circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0M19 8v6M16 11h6"/>',
+  exit: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',
+  smile: '<circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01"/>',
+  clip: '<path d="m21 11-9 9a5.5 5.5 0 0 1-8-8l9-9a3.7 3.7 0 0 1 5 5l-9 9a1.8 1.8 0 0 1-2.5-2.5L15 6"/>',
+  mic: '<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/>',
+  send: '<path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/>',
+  ring: '<circle cx="12" cy="12" r="9" stroke-dasharray="11 3"/><circle cx="12" cy="12" r="3"/>',
+  qr: '<path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM21 14v.01M21 18v3h-4"/>',
+  cast: '<path d="M3 10v4h4l9 5V5l-9 5zM19 9a4 4 0 0 1 0 6"/>',
+  camera: '<path d="M4 7h3l2-3h6l2 3h3a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="4"/>',
+  shield: '<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/>'
+};
+const svg = n => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICON[n]}</svg>`;
+for (const [id, n] of Object.entries({dm: 'chat', grp: 'group', prof: 'user', theme: 'moon', more: 'dots', cm: 'dots', vc: 'video', tc: 'phone', sb: 'search', add: 'add', leave: 'exit', emo: 'smile', att: 'clip', mic: 'mic', send: 'send'})) {
+  $(id).innerHTML = svg(n); $(id).setAttribute('aria-label', $(id).title);
+}
 </script>
+<style>
+.ic{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;display:block;margin:auto}
+#cm .ic,#more .ic{stroke-width:3}
+header button{width:38px;height:38px;padding:0;border-radius:50%;flex:none}header button:hover{background:#ffffff22}
+#bar>button:not(#send){width:42px;height:42px;padding:0;border-radius:50%;color:var(--mu);flex:none}
+#myname{font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#box.menu{width:min(92vw,330px);padding:8px;border-radius:18px;box-shadow:0 18px 50px #0005}
+#box.menu::backdrop{background:#0b0b2a80}#box.menu>button:last-child:focus{outline:0}
+#box.menu>b{display:none}#box.menu>*{margin:0}
+.me-card{display:flex;gap:12px;align-items:center;padding:10px 12px 14px;margin-bottom:6px;border-bottom:1px solid var(--ln)}
+.me-card span:last-child{display:grid;min-width:0;overflow-wrap:anywhere}.me-card .av img{width:100%;height:100%;border-radius:50%}
+#box.menu .item{display:flex;gap:14px;align-items:center;width:100%;padding:11px 12px;border-radius:10px;text-align:left;font-weight:500}
+#box.menu .item .ic{margin:0;color:var(--ac)}#box.menu .item:hover,#box.menu .item:focus-visible{background:var(--me)}
+#box.menu>button:last-child{display:block;width:100%;padding:11px;margin-top:6px;border-top:1px solid var(--ln);border-radius:0;color:var(--mu)}
+</style>
 </body></html>
