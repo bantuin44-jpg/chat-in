@@ -7,7 +7,7 @@ body.dark{--bg:#10112a;--pn:#1a1c3d;--tx:#eceeff;--mu:#9da1c8;--ac:#8b83ff;--me:
 *{box-sizing:border-box;margin:0}body{font:15px/1.45 Figtree,sans-serif;background:var(--bg);color:var(--tx);height:100dvh;overflow:hidden}
 button,input{font:inherit;color:inherit}button{background:none;border:0;cursor:pointer;padding:6px 8px;border-radius:8px}
 input{background:var(--bg);border:1px solid var(--ln);border-radius:10px;padding:10px;width:100%;min-width:0}
-.hide{display:none!important}.p{background:var(--ac);color:#fff;font-weight:600;padding:10px}
+.hide{display:none!important}.step{display:grid;gap:10px}.av img{width:100%;height:100%;object-fit:cover;border-radius:inherit}.p{background:var(--ac);color:#fff;font-weight:600;padding:10px}
 #auth{max-width:340px;margin:8vh auto;padding:24px;background:var(--pn);border-radius:20px;display:grid;gap:10px}
 h1{font-size:34px;font-weight:800;color:var(--ac)}
 #app{display:grid;grid-template-columns:320px 1fr;height:100dvh}
@@ -30,17 +30,17 @@ header{display:flex;gap:6px;align-items:center;padding:10px;border-bottom:1px so
 </style></head><body>
 
 <div id="auth">
- <h1>Chat-IN</h1><small id="info">Masuk atau buat akun.</small>
- <input id="em" type="email" placeholder="Email">
- <input id="pw" type="password" placeholder="Kata sandi (min. 6)">
- <input id="nm" placeholder="Nama (khusus daftar)">
- <input id="un" placeholder="Username (khusus daftar)">
- <button class="p" id="login">Masuk</button><button id="reg">Daftar akun baru</button>
+ <h1>Chat-IN</h1><small id="info">Memuat…</small>
+ <div id="s1" class="step hide"><p>Selamat datang. Dengan melanjutkan, Anda setuju nomor HP diproses untuk verifikasi.</p><button class="p" id="agree">Setuju dan lanjutkan</button></div>
+ <div id="s2" class="step hide"><input id="phone" type="tel" autocomplete="tel" placeholder="Nomor HP, mis. 0812…"><button class="p" id="sendotp">Kirim kode SMS</button></div>
+ <div id="s3" class="step hide"><input id="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6 digit kode"><button class="p" id="verify">Verifikasi</button><button id="change">Ganti nomor / kirim ulang</button></div>
+ <div id="s4" class="step hide"><label for="photo">Foto profil (boleh dilewati)</label><input id="photo" type="file" accept="image/*"><input id="nm" maxlength="40" placeholder="Nama Anda"><button class="p" id="save">Selesai</button></div>
+ <div id="captcha"></div>
 </div>
 
 <div id="app" class="hide">
  <aside>
-  <header><b class="g" id="myname"></b><button id="dm" title="Chat baru">💬</button><button id="grp" title="Grup baru">👥</button><button id="prof" title="Edit profil">👤</button><button id="theme" title="Tema">🌓</button><button id="out" title="Keluar">⎋</button></header>
+  <header><b class="g" id="myname"></b><button id="dm" title="Chat baru">💬</button><button id="grp" title="Grup baru">👥</button><button id="prof" title="Edit profil">👤</button><button id="theme" title="Tema">🌓</button></header>
   <div style="padding:8px"><input id="find" placeholder="Cari percakapan"></div>
   <div id="list"></div>
  </aside>
@@ -69,7 +69,6 @@ const CONFIG = {
   databaseURL: "https://in-chat-9d734-default-rtdb.asia-southeast1.firebasedatabase.app"
 };
 const $ = id => document.getElementById(id);
-if (CONFIG.apiKey === "ISI_API_KEY") $('info').textContent = "⚠️ Isi apiKey di dalam index.html terlebih dahulu.";
 firebase.initializeApp(CONFIG);
 const auth = firebase.auth(), db = firebase.database(), R = p => db.ref(p), NOW = firebase.database.ServerValue.TIMESTAMP;
 let uid, me, chats = {}, users = {}, cur, msgs = {}, shown, reply, edit, rec, typingTimer, off = [], msgRef;
@@ -79,37 +78,73 @@ const fail = e => alert('Gagal: ' + e.message);
 const clock = t => t ? new Date(t).toLocaleString('id-ID', {day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit'}) : '';
 function watch(ref, fn) { const f = ref.on('value', s => fn(s.val()), () => {}); off.push(() => ref.off('value', f)); }
 
-// ---------- Akun ----------
-let registering = false;
-$('login').onclick = () => auth.signInWithEmailAndPassword($('em').value, $('pw').value).catch(fail);
-$('reg').onclick = async () => {
-  const name = $('nm').value.trim(), username = $('un').value.trim().toLowerCase();
-  if (!name || !/^[a-z0-9_]{3,20}$/.test(username)) return alert('Isi nama, dan username 3-20 karakter (huruf, angka, _).');
-  registering = true;
+// ---------- Daftar: nomor HP > OTP > profil ----------
+auth.languageCode = 'id';
+let confirmation, captcha, entered;
+function step(n, text) { [1,2,3,4].forEach(i => $('s' + i).classList.toggle('hide', i !== n)); $('info').textContent = text; }
+function phoneNo(v) {
+  let d = v.replace(/[^\d+]/g, '');
+  if (d.startsWith('0')) d = '+62' + d.slice(1);
+  else if (d.startsWith('8')) d = '+62' + d;
+  else if (!d.startsWith('+')) d = '+' + d;
+  return /^\+\d{9,15}$/.test(d) ? d : null;
+}
+$('agree').onclick = () => step(2, 'Masukkan nomor HP Anda.');
+$('change').onclick = () => step(2, 'Masukkan nomor HP Anda.');
+$('sendotp').onclick = async () => {
+  const n = phoneNo($('phone').value); if (!n) return alert('Nomor HP tidak valid.');
+  $('sendotp').disabled = true;
   try {
-    const {user} = await auth.createUserWithEmailAndPassword($('em').value, $('pw').value);
-    try { await R('usernames/' + username).set(user.uid); }
-    catch { await user.delete(); throw new Error('Username sudah dipakai'); }
-    await R('users/' + user.uid).set({name, username, bio: ''});
-    location.reload();
-  } catch (e) { registering = false; fail(e); }
+    captcha ||= new firebase.auth.RecaptchaVerifier('captcha', {size: 'invisible'});
+    confirmation = await auth.signInWithPhoneNumber(n, captcha);
+    step(3, 'Kode dikirim ke ' + n);
+  } catch (e) { captcha?.clear(); captcha = null; $('captcha').innerHTML = ''; fail(e); }
+  $('sendotp').disabled = false;
 };
-$('out').onclick = async () => { await R(`users/${uid}`).update({online: false, seen: NOW}); await auth.signOut(); location.reload(); };
+$('verify').onclick = () => confirmation.confirm($('otp').value.trim()).catch(() => alert('Kode salah atau kedaluwarsa.'));
+function shrink(file) {
+  return new Promise((ok, no) => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      const c = document.createElement('canvas'), m = Math.min(img.width, img.height); c.width = c.height = 128;
+      c.getContext('2d').drawImage(img, (img.width - m) / 2, (img.height - m) / 2, m, m, 0, 0, 128, 128);
+      URL.revokeObjectURL(url); ok(c.toDataURL('image/jpeg', .8));
+    };
+    img.onerror = () => no(new Error('Foto tidak bisa dibaca')); img.src = url;
+  });
+}
+$('save').onclick = async () => {
+  const name = $('nm').value.trim(); if (!name) return alert('Isi nama Anda.');
+  try {
+    const f = $('photo').files[0];
+    await R('users/' + uid).update({name, bio: 'Ada di Chat-IN', photo: f ? await shrink(f) : ''});
+    enter();
+  } catch (e) { fail(e); }
+};
 
-auth.onAuthStateChanged(u => {
-  if (!u || registering) return;
+auth.onAuthStateChanged(async u => {
+  if (u && !u.phoneNumber) return auth.signOut();
+  if (!u) return step(1, 'Pesan singkat untuk keluarga dan teman.');
   uid = u.uid;
+  try {
+    await R('phones/' + u.phoneNumber).set(uid);
+    if ((await R(`users/${uid}/name`).get()).exists()) enter(); else step(4, 'Lengkapi profil Anda.');
+  } catch (e) { $('info').textContent = 'Gagal memuat akun: ' + e.message; }
+});
+function enter() {
+  if (entered) return; entered = true;
   $('auth').classList.add('hide'); $('app').classList.remove('hide');
   R('.info/connected').on('value', s => {
     if (!s.val()) return;
     R('users/' + uid).onDisconnect().update({online: false, seen: NOW});
     R('users/' + uid).update({online: true});
   });
-  R('users').on('value', s => { users = s.val() || {}; me = users[uid] || {}; $('myname').textContent = me.name || ''; drawList(); drawHead(); }, fail);
+  R('users').on('value', s => { users = s.val() || {}; me = users[uid] || {}; $('myname').textContent = (me.name || ''); drawList(); drawHead(); }, fail);
   R('userChats/' + uid).on('child_added', s => listen(s.key), fail);
   R('userChats/' + uid).on('child_removed', s => { R('chats/' + s.key).off(); delete chats[s.key]; if (cur === s.key) location.reload(); drawList(); });
   if (window.Notification) Notification.requestPermission();
-});
+  $('auth').classList.add('hide'); $('app').classList.remove('hide');
+}
 
 function listen(id) {
   let last = Date.now();
@@ -128,13 +163,17 @@ function listen(id) {
 // ---------- Daftar & kepala chat ----------
 const other = c => Object.keys(c.members || {}).find(k => k !== uid) || uid;
 const label = id => chats[id].group ? chats[id].name : users[other(chats[id])]?.name || 'Pengguna';
+function avatar(i) {
+  const p = !chats[i].group && users[other(chats[i])]?.photo;
+  return String(p).startsWith('data:image/') ? `<img src="${esc(p)}" alt="">` : esc(label(i)[0]);
+}
 function drawList() {
   const q = $('find').value.toLowerCase();
   $('list').innerHTML = Object.keys(chats).filter(i => label(i).toLowerCase().includes(q))
     .sort((a, b) => (chats[b].last?.t || 0) - (chats[a].last?.t || 0))
     .map(i => { const c = chats[i], n = c.last && c.last.from !== uid && c.last.t > (c.read?.[uid] || 0);
-      return `<div class="row ${i === cur ? 'on' : ''}" data-id="${esc(i)}"><div class="av">${esc(label(i)[0])}</div><div class="g"><b>${esc(label(i))} ${n ? '🔵' : ''}</b><p>${esc(c.last?.text || 'Belum ada pesan')}</p></div></div>`; }).join('')
-    || '<p style="padding:16px">Tekan 💬 lalu ketik username teman untuk mulai chat.</p>';
+      return `<div class="row ${i === cur ? 'on' : ''}" data-id="${esc(i)}"><div class="av">${avatar(i)}</div><div class="g"><b>${esc(label(i))} ${n ? '🔵' : ''}</b><p>${esc(c.last?.text || 'Belum ada pesan')}</p></div></div>`; }).join('')
+    || '<p style="padding:16px">Tekan 💬 lalu ketik nomor HP teman untuk mulai chat.</p>';
 }
 function drawHead() {
   const c = chats[cur]; if (!c) return;
@@ -234,23 +273,23 @@ $('msgs').onclick = e => {
 };
 
 // ---------- Chat & grup baru ----------
-async function findUser(name) {
-  const id = (await R('usernames/' + name.trim().replace('@', '').toLowerCase()).get()).val();
-  if (!id) throw new Error(`Username "${name}" tidak ditemukan`);
+async function findUser(input) {
+  const n = phoneNo(input), id = n && (await R('phones/' + n).get()).val();
+  if (!id) throw new Error(`Nomor ${input} belum terdaftar di Chat-IN`);
   return id;
 }
 async function link(id, members) { for (const m of members) await R(`userChats/${m}/${id}`).set(true); }
 $('dm').onclick = async () => {
-  const n = prompt('Username teman:'); if (!n) return;
+  const n = prompt('Nomor HP teman:'); if (!n) return;
   try {
-    const o = await findUser(n); if (o === uid) return alert('Itu username Anda sendiri.');
+    const o = await findUser(n); if (o === uid) return alert('Itu nomor Anda sendiri.');
     const id = [uid, o].sort().join('_');
     if (!(await R('chats/' + id).get()).exists()) await R('chats/' + id).set({group: false, members: {[uid]: true, [o]: true}});
     await link(id, [uid, o]); openChat(id);
   } catch (e) { fail(e); }
 };
 $('grp').onclick = async () => {
-  const name = prompt('Nama grup:')?.trim(), list = name && prompt('Username anggota, pisahkan dengan koma:');
+  const name = prompt('Nama grup:')?.trim(), list = name && prompt('Nomor HP anggota, pisahkan dengan koma:');
   if (!list) return;
   try {
     const ids = [uid, ...await Promise.all(list.split(',').filter(x => x.trim()).map(findUser))];
@@ -260,7 +299,7 @@ $('grp').onclick = async () => {
   } catch (e) { fail(e); }
 };
 $('add').onclick = async () => {
-  const n = prompt('Username anggota baru:'); if (!n) return;
+  const n = prompt('Nomor HP anggota baru:'); if (!n) return;
   try { const o = await findUser(n); await R(`chats/${cur}/members/${o}`).set(true); await link(cur, [o]); } catch (e) { fail(e); }
 };
 $('leave').onclick = async () => {
