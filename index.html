@@ -218,7 +218,7 @@ function drawList() {
   $('list').innerHTML = Object.keys(chats).filter(i => label(i).toLowerCase().includes(q))
     .sort((a, b) => (chats[b].last?.t || 0) - (chats[a].last?.t || 0))
     .map(i => { const c = chats[i], n = c.last && c.last.from !== uid && c.last.t > (c.read?.[uid] || 0);
-      return `<div class="row ${i === cur ? 'on' : ''}" data-id="${esc(i)}"><div class="av">${avatar(i)}</div><div class="g"><b>${esc(label(i))} ${n ? '🔵' : ''}</b><p>${esc(c.last?.text || 'Belum ada pesan')}</p></div></div>`; }).join('')
+      return `<div class="row ${i === cur ? 'on' : ''}" data-id="${esc(i)}"><div class="av">${avatar(i)}</div><div class="g"><b>${esc(label(i))} ${n ? '🔵' : ''}</b><p>${esc(c.last?.text || (c.pending ? (c.pending === uid ? 'Menunggu diterima' : '📩 Permintaan chat') : 'Belum ada pesan'))}</p></div></div>`; }).join('')
     || '<p style="padding:16px">Tekan 💬 lalu ketik email teman untuk mulai chat.</p>';
 }
 function drawHead() {
@@ -330,7 +330,7 @@ $('dm').onclick = async () => {
   try {
     const o = await findUser(n); if (o === uid) return alert('Itu email Anda sendiri.');
     const id = [uid, o].sort().join('_');
-    if (!(await R('chats/' + id).get()).exists()) await R('chats/' + id).set({group: false, members: {[uid]: true, [o]: true}});
+    if (!(await R('chats/' + id).get()).exists()) await R('chats/' + id).set({group: false, pending: uid, members: {[uid]: true, [o]: true}});
     await link(id, [uid, o]); openChat(id);
   } catch (e) { fail(e); }
 };
@@ -422,7 +422,7 @@ drawMsgs = () => {
   });
 };
 avatar = i => String(chats[i].group && chats[i].photo).startsWith('data:image/') ? `<img src="${esc(chats[i].photo)}" alt="">` : av0(i);
-post = async (i, data) => { if (blocked(i)) throw new Error('Kontak ini diblokir'); return post0(i, data); };
+post = async (i, data) => { if (blocked(i)) throw new Error('Kontak ini diblokir'); if (chats[i]?.pending) throw new Error('Permintaan chat belum diterima'); return post0(i, data); };
 
 // Menu chat
 function chatMenu() {
@@ -451,7 +451,7 @@ async function showStatus() {
   d.innerHTML = '<header><b class="g">Status</b><button class="x" aria-label="Tutup">✕</button></header><div class="body"><p class="empty">Memuat…</p></div>';
   d.querySelector('.x').onclick = () => d.close();
   if (!d.open) d.showModal();
-  const ids = [...new Set([uid, ...Object.keys(chats).filter(c => !blocked(c)).map(peer).filter(Boolean)])];
+  const ids = [...new Set([uid, ...Object.keys(chats).filter(c => !blocked(c) && !chats[c].pending).map(peer).filter(Boolean)])];
   let all;
   try {
     all = await Promise.all(ids.map(async i => [i, Object.entries((await R('status/' + i).get().catch(() => null))?.val() || {})
@@ -584,7 +584,7 @@ async function local(desc) {
   return {type: pc.localDescription.type, sdp: pc.localDescription.sdp};
 }
 async function dial(id, video) {
-  if (pc || blocked(id)) return alert('Tidak bisa memanggil sekarang.');
+  if (pc || blocked(id) || chats[id]?.pending) return alert('Tidak bisa memanggil sekarang.');
   try {
     const ref = R('calls/' + peer(id));
     if ((await ref.get()).exists()) return alert('Teman sedang dalam panggilan lain.');
@@ -621,7 +621,7 @@ const enter0 = enter;
 enter = () => { if (entered) return; enter0(); incoming();
   const add = new URLSearchParams(location.search).get('add');
   if (add && confirm('Mulai chat dengan ' + add + '?')) findUser(add).then(async o => { if (o === uid) return; const id = [uid, o].sort().join('_');
-    if (!(await R('chats/' + id).get()).exists()) await R('chats/' + id).set({group: false, members: {[uid]: true, [o]: true}});
+    if (!(await R('chats/' + id).get()).exists()) await R('chats/' + id).set({group: false, pending: uid, members: {[uid]: true, [o]: true}});
     await link(id, [uid, o]); openChat(id); }).catch(fail);
 };
 
@@ -633,6 +633,22 @@ $('vc').onclick = () => dial(cur, true); $('tc').onclick = () => dial(cur, false
 $('sb').onclick = () => { $('search').classList.toggle('show'); $('search').value = ''; drawMsgs(); };
 const head0 = drawHead;
 drawHead = () => { head0(); const dm = !!peer(cur); $('vc').classList.toggle('hide', !dm); $('tc').classList.toggle('hide', !dm); };
+
+// ====== Permintaan chat ======
+document.head.insertAdjacentHTML('beforeend', '<style>main.locked #bar,main.locked #acts,main.locked #ctx,main.locked #vc,main.locked #tc{display:none!important}#req{padding:14px;text-align:center;background:var(--pn);border-top:1px solid var(--ln)}#req div{display:flex;gap:8px;margin-top:10px}#req button{flex:1;border:1px solid var(--ln)}#req button.p{border:0}</style>');
+$('bar').insertAdjacentHTML('beforebegin', '<div id="req" class="hide"></div>');
+const head1 = drawHead;
+drawHead = () => {
+  head1(); const c = chats[cur], wait = c?.pending;
+  $('bar').closest('main').classList.toggle('locked', !!wait);
+  $('req').classList.toggle('hide', !wait);
+  if (!wait) return;
+  if (wait === uid) return void ($('req').textContent = 'Menunggu permintaan chat diterima.');
+  const id = cur, o = other(c);
+  $('req').innerHTML = `<b>${esc(users[o]?.name || 'Pengguna')}</b> ingin chat dengan Anda.<div><button id="rno">${me.block?.[o] ? 'Sudah diblokir' : 'Blokir'}</button><button id="rok" class="p">Terima</button></div>`;
+  $('rno').onclick = () => setBlock(o, true).catch(fail);
+  $('rok').onclick = async () => { try { if (me.block?.[o]) await setBlock(o, false); await R(`chats/${id}/pending`).remove(); } catch (e) { fail(e); } };
+};
 const list1 = drawList;
 drawList = () => { list1(); $('list').querySelectorAll('.row').forEach(r => { const t = chats[r.dataset.id].last?.t; if (t) r.querySelector('b').insertAdjacentHTML('beforeend', `<time>${new Date(t).toLocaleTimeString('id-ID', {hour: '2-digit', minute: '2-digit'})}</time>`); }); };
 document.querySelector('aside>header').insertAdjacentHTML('afterend', '<nav id="tabs"><button class="on">Chat</button><button>Status</button><button>Arsip</button></nav>');
