@@ -27,6 +27,21 @@ header{display:flex;gap:6px;align-items:center;padding:10px;border-bottom:1px so
 #bar{flex-wrap:nowrap}#ctx{padding:4px 12px;background:var(--pn)}
 @media(max-width:700px){#app{grid-template-columns:1fr}#app.open aside,#app:not(.open) main{display:none}}
 @media(min-width:701px){#back{display:none}}
+
+body{font-family:system-ui,Roboto,sans-serif}
+aside>header,main>header{background:#3730a3;color:#fff;min-height:60px;border:0}
+header small{color:#d9d7ff}#myname{font-size:21px}header button{font-size:19px}
+#tabs{display:flex;background:#3730a3}#tabs button{flex:1;color:#d9d7ff;border-radius:0;border-bottom:3px solid transparent;font-weight:600}#tabs button.on{color:#fff;border-color:#fff}
+#find{border-radius:22px;border:0}#search{display:none}#search.show{display:block}
+.row{border:0;padding:10px 14px;align-items:center}.av{width:48px;height:48px;border-radius:50%}
+.row .g b{display:block;white-space:nowrap;overflow:hidden}.row time{float:right;font-size:11px;font-weight:400;color:var(--mu)}
+#msgs{background:var(--bg) radial-gradient(var(--ln) 1.5px,transparent 1.5px) 0 0/22px 22px;gap:3px}
+.m,.m.me{border-radius:10px;box-shadow:0 1px 1px #0002;padding:6px 9px}.m:not(.me){border-top-left-radius:0}.m.me{border-top-right-radius:0}
+#bar{background:var(--bg);border:0;align-items:center;gap:2px;padding:6px}#txt{border-radius:24px;background:var(--pn);padding:12px 16px}
+#mic,#send{width:46px;height:46px;border-radius:50%;background:var(--ac);color:#fff;flex:none;padding:0;font-size:19px}
+#call{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;border-radius:0;background:#14132e;color:#fff;text-align:center}
+#call[open]{display:flex;flex-direction:column;gap:10px}#call #rv{flex:1;min-height:0;object-fit:contain}#call #lv{width:110px;align-self:flex-end}
+#call button,#ring button{padding:12px 16px;border-radius:30px;background:#ffffff22}#call #hang,#ring #no{background:#dc2626;color:#fff}#ring #yes{background:#15803d;color:#fff}
 </style></head><body>
 
 <div id="auth">
@@ -323,7 +338,8 @@ $('theme').onclick = () => { try { localStorage.dark = document.body.classList.t
 try { if (localStorage.dark) document.body.classList.add('dark'); } catch {}
 </script><style>dialog{margin:auto;width:min(92vw,380px);max-height:85vh;border:0;border-radius:16px;padding:16px;background:var(--pn);color:var(--tx)}dialog>*{margin-bottom:8px}dialog img,dialog video{max-width:100%}#call video{width:100%;background:#000;border-radius:10px}</style>
 <dialog id="box"></dialog>
-<dialog id="call"><b id="cname"></b><video id="rv" autoplay playsinline></video><video id="lv" autoplay playsinline muted></video><button class="p" id="hang">Akhiri</button></dialog>
+<dialog id="call"><b id="cname"></b><video id="rv" autoplay playsinline></video><video id="lv" autoplay playsinline muted></video><div><button id="mm">Matikan mikrofon</button> <button id="cam">Matikan kamera</button> <button id="hang">Akhiri</button></div></dialog>
+<dialog id="ring"><b id="rtext"></b><p><button id="no">Tolak</button> <button id="yes">Angkat</button></p></dialog>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
 // ====== Fitur tambahan ======
@@ -344,7 +360,7 @@ drawList = () => {
     if (!!p.arc !== showArc) return r.remove();
     if (p.mute) r.querySelector('b').append(' 🔇');
     if (p.pin) { r.querySelector('b').prepend('📌 '); $('list').prepend(r); } });
-  if (showArc) $('list').insertAdjacentHTML('afterbegin', '<p style="padding:8px 12px"><small>Arsip (buka menu ⋯ untuk kembali)</small></p>');
+  if (showArc) $('list').insertAdjacentHTML('afterbegin', '<p style="padding:8px 12px"><small>Arsip </small></p>');
   for (const [i, c] of Object.entries(chats)) { const l = c.last;
     if (l && l.from !== uid && l.t > (c.got?.[uid] || 0) && gotSent[i] !== l.t) { gotSent[i] = l.t; R(`chats/${i}/got/${uid}`).set(NOW).catch(() => {}); } }
 };
@@ -366,7 +382,7 @@ function chatMenu() {
   const set = k => () => R(`users/${uid}/pref/${id}/${k}`).set(!p[k]).catch(fail);
   const l = [[p.pin ? 'Lepas pin' : 'Pin', set('pin')], [p.arc ? 'Keluarkan dari arsip' : 'Arsipkan', set('arc')], [p.mute ? 'Bunyikan' : 'Bisukan', set('mute')],
     ['📍 Lokasi', () => navigator.geolocation.getCurrentPosition(g => post(id, {text: `📍 https://maps.google.com/?q=${g.coords.latitude.toFixed(6)},${g.coords.longitude.toFixed(6)}`}).catch(fail), fail)]];
-  if (o) l.push(['📞 Suara', () => dial(id, false)], ['🎥 Video', () => dial(id, true)],
+  if (o) l.push(
     [me.block?.[o] ? 'Buka blokir' : 'Blokir', () => R(`users/${uid}/block/${o}`).set(me.block?.[o] ? null : true).catch(fail)]);
   if (chats[id].group && chats[id].admin === uid) l.push(['Foto grup', () => pick(async f => { try { await R(`chats/${id}/photo`).set(await shrink(f)); } catch (e) { fail(e); } })]);
   l.push(['Lapor', () => { const why = prompt('Alasan laporan:'); if (why) R('reports').push({by: uid, chat: id, target: o || id, why: why.slice(0, 300), t: NOW}).then(() => alert('Laporan terkirim.')).catch(fail); }]);
@@ -404,19 +420,25 @@ function mainMenu() {
     btn(b, 'Kirim ke yang dipilih', async () => { const to = [...b.querySelectorAll(':checked')].map(x => x.value), text = to.length && prompt('Pesan:'); if (!text) return;
       try { for (const i of to) await post(i, {text}); $('box').close(); } catch (e) { fail(e); } }); });
   btn(el, 'Ganti foto profil', () => pick(async f => { try { await R(`users/${uid}/photo`).set(await shrink(f)); } catch (e) { fail(e); } }));
-  btn(el, showArc ? 'Kembali ke chat' : 'Lihat arsip', () => { showArc = !showArc; drawList(); $('box').close(); });
   btn(el, 'Panel admin', admin);
 }
 
 // Panggilan WebRTC (sinyal lewat Realtime Database)
 let pc, stream, callRef;
+// Isi server TURN di sini bila panggilan gagal tersambung, contoh: {urls:'turn:host:3478', username:'..', credential:'..'}
+const TURN = [];
+function ask(text) { return new Promise(ok => { const d = $('ring'); $('rtext').textContent = text; d.returnValue = '';
+  $('yes').onclick = () => d.close('y'); $('no').onclick = () => d.close(''); d.onclose = () => ok(d.returnValue === 'y'); d.showModal(); }); }
 function endCall(remove = true) {
   if (callRef) { callRef.off('value'); if (remove) callRef.remove().catch(() => {}); }
   pc?.close(); stream?.getTracks().forEach(t => t.stop()); pc = stream = callRef = null; $('call').close();
 }
 async function setup(video, name) {
-  pc = new RTCPeerConnection({iceServers: [{urls: 'stun:stun.l.google.com:19302'}]});
-  pc.ontrack = e => $('rv').srcObject = e.streams[0];
+  pc = new RTCPeerConnection({iceServers: [{urls: 'stun:stun.l.google.com:19302'}, ...TURN]});
+  if (!navigator.mediaDevices) throw new Error('Panggilan butuh alamat https://');
+  pc.ontrack = e => { $('rv').srcObject = e.streams[0]; $('rv').play().catch(() => {}); };
+  pc.onconnectionstatechange = () => { if (pc?.connectionState === 'failed') { endCall(); alert('Sambungan gagal. Coba jaringan lain atau pakai server TURN.'); } };
+  $('mm').textContent = 'Matikan mikrofon'; $('cam').textContent = 'Matikan kamera'; $('cam').hidden = !video;
   stream = await navigator.mediaDevices.getUserMedia({audio: true, video});
   stream.getTracks().forEach(t => pc.addTrack(t, stream));
   $('lv').srcObject = stream; $('lv').hidden = !video; $('cname').textContent = name; $('call').showModal();
@@ -440,8 +462,9 @@ async function dial(id, video) {
 function incoming() {
   const ref = R('calls/' + uid); ref.onDisconnect().remove();
   ref.on('value', async s => {
-    const v = s.val(); if (!v || v.answer || pc || Date.now() - v.t > 60000) return;
-    if (me.block?.[v.from] || !confirm(`${v.video ? 'Panggilan video' : 'Panggilan suara'} dari ${users[v.from]?.name || 'Pengguna'}. Angkat?`)) return ref.remove();
+    const v = s.val(); if (!v) return $('ring').open && $('ring').close('');
+    if ($('ring').open || v.answer || pc || Date.now() - v.t > 60000) return;
+    if (me.block?.[v.from] || !(await ask(`${v.video ? 'Panggilan video' : 'Panggilan suara'} dari ${users[v.from]?.name || 'Pengguna'}`))) return ref.remove();
     try {
       if (!(await ref.get()).exists()) return;
       await setup(v.video, users[v.from]?.name); await pc.setRemoteDescription(v.offer);
@@ -464,5 +487,24 @@ enter = () => { if (entered) return; enter0(); incoming();
     if (!(await R('chats/' + id).get()).exists()) await R('chats/' + id).set({group: false, members: {[uid]: true, [o]: true}});
     await link(id, [uid, o]); openChat(id); }).catch(fail);
 };
+
+// ====== Tampilan ======
+const toggle = (kind, id, name) => $(id).onclick = () => stream?.getTracks().filter(t => t.kind === kind).forEach(t => { t.enabled = !t.enabled; $(id).textContent = (t.enabled ? 'Matikan ' : 'Nyalakan ') + name; });
+toggle('audio', 'mm', 'mikrofon'); toggle('video', 'cam', 'kamera');
+$('add').insertAdjacentHTML('beforebegin', '<button id="vc" class="hide" title="Video call">🎥</button><button id="tc" class="hide" title="Telepon">📞</button><button id="sb" title="Cari pesan">🔍</button>');
+$('vc').onclick = () => dial(cur, true); $('tc').onclick = () => dial(cur, false);
+$('sb').onclick = () => { $('search').classList.toggle('show'); $('search').value = ''; drawMsgs(); };
+const head0 = drawHead;
+drawHead = () => { head0(); const dm = !!peer(cur); $('vc').classList.toggle('hide', !dm); $('tc').classList.toggle('hide', !dm); };
+const list1 = drawList;
+drawList = () => { list1(); $('list').querySelectorAll('.row').forEach(r => { const t = chats[r.dataset.id].last?.t; if (t) r.querySelector('b').insertAdjacentHTML('beforeend', `<time>${new Date(t).toLocaleTimeString('id-ID', {hour: '2-digit', minute: '2-digit'})}</time>`); }); };
+document.querySelector('aside>header').insertAdjacentHTML('afterend', '<nav id="tabs"><button class="on">Chat</button><button>Status</button><button>Arsip</button></nav>');
+const tabs = [...$('tabs').children];
+const tab = n => { showArc = n === 2; tabs.forEach((b, i) => b.classList.toggle('on', i === n)); drawList(); };
+tabs[0].onclick = () => tab(0); tabs[1].onclick = showStatus; tabs[2].onclick = () => tab(2);
+const sync = () => { const has = !!$('txt').value.trim(); $('send').classList.toggle('hide', !has); $('mic').classList.toggle('hide', has); };
+$('send').textContent = '➤'; $('send').title = 'Kirim'; $('txt').addEventListener('input', sync);
+$('acts').addEventListener('click', sync);
+const clear0 = clearCtx; clearCtx = () => { clear0(); sync(); }; sync();
 </script>
 </body></html>
