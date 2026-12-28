@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Chat-IN</title>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef1fb;--pn:#fff;--tx:#17193b;--mu:#6b6f92;--ac:#4338ca;--me:#dcd9ff;--ln:#dfe2f2}
+body.dark{--bg:#10112a;--pn:#1a1c3d;--tx:#eceeff;--mu:#9da1c8;--ac:#8b83ff;--me:#3a3488;--ln:#2d3060}
+*{box-sizing:border-box;margin:0}body{font:15px/1.45 Figtree,sans-serif;background:var(--bg);color:var(--tx);height:100dvh;overflow:hidden}
+button,input{font:inherit;color:inherit}button{background:none;border:0;cursor:pointer;padding:6px 8px;border-radius:8px}
+input{background:var(--bg);border:1px solid var(--ln);border-radius:10px;padding:10px;width:100%;min-width:0}
+.hide{display:none!important}.p{background:var(--ac);color:#fff;font-weight:600;padding:10px}
+#auth{max-width:340px;margin:8vh auto;padding:24px;background:var(--pn);border-radius:20px;display:grid;gap:10px}
+h1{font-size:34px;font-weight:800;color:var(--ac)}
+#app{display:grid;grid-template-columns:320px 1fr;height:100dvh}
+aside,main{display:flex;flex-direction:column;min-height:0}aside{background:var(--pn);border-right:1px solid var(--ln)}
+header{display:flex;gap:6px;align-items:center;padding:10px;border-bottom:1px solid var(--ln);background:var(--pn)}
+.g{flex:1;min-width:0}small{color:var(--mu)}
+.row{display:flex;gap:10px;padding:11px;cursor:pointer;border-bottom:1px solid var(--ln)}.row.on{background:var(--me)}
+.row p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--mu)}
+.av{width:42px;height:42px;border-radius:14px;background:var(--ac);color:#fff;display:grid;place-items:center;font-weight:800;flex:none}
+#list,#msgs{overflow:auto;flex:1}#msgs{padding:14px;display:flex;flex-direction:column;gap:6px}
+.m{max-width:min(75%,520px);background:var(--pn);padding:8px 11px;border-radius:4px 16px 16px 16px;overflow-wrap:anywhere;white-space:pre-wrap;cursor:pointer}
+.m.me{align-self:flex-end;background:var(--me);border-radius:16px 4px 16px 16px}.m:not(.me){align-self:flex-start}
+.m img{max-width:100%;border-radius:8px;display:block}.m audio{max-width:100%}
+.q{border-left:3px solid var(--ac);padding-left:8px;color:var(--mu);font-size:13px}
+.t{font-size:11px;color:var(--mu);text-align:right}.read{color:#0ea5e9}
+#acts,#bar{background:var(--pn);padding:8px;display:flex;gap:4px;flex-wrap:wrap;border-top:1px solid var(--ln)}
+#bar{flex-wrap:nowrap}#ctx{padding:4px 12px;background:var(--pn)}
+@media(max-width:700px){#app{grid-template-columns:1fr}#app.open aside,#app:not(.open) main{display:none}}
+@media(min-width:701px){#back{display:none}}
+</style></head><body>
+
+<div id="auth">
+ <h1>Chat-IN</h1><small id="info">Masuk atau buat akun.</small>
+ <input id="em" type="email" placeholder="Email">
+ <input id="pw" type="password" placeholder="Kata sandi (min. 6)">
+ <input id="nm" placeholder="Nama (khusus daftar)">
+ <input id="un" placeholder="Username (khusus daftar)">
+ <button class="p" id="login">Masuk</button><button id="reg">Daftar akun baru</button>
+</div>
+
+<div id="app" class="hide">
+ <aside>
+  <header><b class="g" id="myname"></b><button id="dm" title="Chat baru">💬</button><button id="grp" title="Grup baru">👥</button><button id="prof" title="Edit profil">👤</button><button id="theme" title="Tema">🌓</button><button id="out" title="Keluar">⎋</button></header>
+  <div style="padding:8px"><input id="find" placeholder="Cari percakapan"></div>
+  <div id="list"></div>
+ </aside>
+ <main>
+  <header><button id="back">←</button><div class="g"><b id="title">Pilih percakapan</b><br><small id="sub"></small></div><input id="search" placeholder="Cari pesan" style="width:130px"><button id="add" class="hide" title="Tambah anggota">➕</button><button id="leave" class="hide" title="Keluar grup">🚪</button></header>
+  <div id="msgs"></div>
+  <div id="acts" class="hide"></div>
+  <div id="ctx" class="hide"></div>
+  <div id="bar" class="hide">
+   <button id="emo" title="Emoji">😊</button><button id="att" title="Lampiran">📎</button><input type="file" id="file" class="hide">
+   <input id="txt" placeholder="Tulis pesan" maxlength="4000">
+   <button id="mic" title="Rekam suara">🎤</button><button class="p" id="send">Kirim</button>
+  </div>
+ </main>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script>
+// ====== ISI DARI Firebase Console > Project settings > Web app ======
+const CONFIG = {
+  apiKey: "ISI_API_KEY",
+  authDomain: "in-chat-9d734.firebaseapp.com",
+  projectId: "in-chat-9d734",
+  databaseURL: "https://in-chat-9d734-default-rtdb.asia-southeast1.firebasedatabase.app"
+};
+const $ = id => document.getElementById(id);
+if (CONFIG.apiKey === "ISI_API_KEY") $('info').textContent = "⚠️ Isi apiKey di dalam index.html terlebih dahulu.";
+firebase.initializeApp(CONFIG);
+const auth = firebase.auth(), db = firebase.database(), R = p => db.ref(p), NOW = firebase.database.ServerValue.TIMESTAMP;
+let uid, me, chats = {}, users = {}, cur, msgs = {}, shown, reply, edit, rec, typingTimer, off = [], msgRef;
+
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const fail = e => alert('Gagal: ' + e.message);
+const clock = t => t ? new Date(t).toLocaleString('id-ID', {day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit'}) : '';
+function watch(ref, fn) { const f = ref.on('value', s => fn(s.val()), () => {}); off.push(() => ref.off('value', f)); }
+
+// ---------- Akun ----------
+let registering = false;
+$('login').onclick = () => auth.signInWithEmailAndPassword($('em').value, $('pw').value).catch(fail);
+$('reg').onclick = async () => {
+  const name = $('nm').value.trim(), username = $('un').value.trim().toLowerCase();
+  if (!name || !/^[a-z0-9_]{3,20}$/.test(username)) return alert('Isi nama, dan username 3-20 karakter (huruf, angka, _).');
+  registering = true;
+  try {
+    const {user} = await auth.createUserWithEmailAndPassword($('em').value, $('pw').value);
+    try { await R('usernames/' + username).set(user.uid); }
+    catch { await user.delete(); throw new Error('Username sudah dipakai'); }
+    await R('users/' + user.uid).set({name, username, bio: ''});
+    location.reload();
+  } catch (e) { registering = false; fail(e); }
+};
+$('out').onclick = async () => { await R(`users/${uid}`).update({online: false, seen: NOW}); await auth.signOut(); location.reload(); };
+
+auth.onAuthStateChanged(u => {
+  if (!u || registering) return;
+  uid = u.uid;
+  $('auth').classList.add('hide'); $('app').classList.remove('hide');
+  R('.info/connected').on('value', s => {
+    if (!s.val()) return;
+    R('users/' + uid).onDisconnect().update({online: false, seen: NOW});
+    R('users/' + uid).update({online: true});
+  });
+  R('users').on('value', s => { users = s.val() || {}; me = users[uid] || {}; $('myname').textContent = me.name || ''; drawList(); drawHead(); }, fail);
+  R('userChats/' + uid).on('child_added', s => listen(s.key), fail);
+  R('userChats/' + uid).on('child_removed', s => { R('chats/' + s.key).off(); delete chats[s.key]; if (cur === s.key) location.reload(); drawList(); });
+  if (window.Notification) Notification.requestPermission();
+});
+
+function listen(id) {
+  let last = Date.now();
+  R('chats/' + id).on('value', s => {
+    const c = s.val(); if (!c) return;
+    chats[id] = c;
+    const l = c.last;
+    if (l && l.t > last && l.from !== uid) {
+      last = l.t;
+      if (document.hidden && window.Notification?.permission === 'granted') new Notification(label(id), {body: l.text});
+    }
+    drawList(); if (id === cur) { drawHead(); drawMsgs(); }
+  }, () => {});
+}
+
+// ---------- Daftar & kepala chat ----------
+const other = c => Object.keys(c.members || {}).find(k => k !== uid) || uid;
+const label = id => chats[id].group ? chats[id].name : users[other(chats[id])]?.name || 'Pengguna';
+function drawList() {
+  const q = $('find').value.toLowerCase();
+  $('list').innerHTML = Object.keys(chats).filter(i => label(i).toLowerCase().includes(q))
+    .sort((a, b) => (chats[b].last?.t || 0) - (chats[a].last?.t || 0))
+    .map(i => { const c = chats[i], n = c.last && c.last.from !== uid && c.last.t > (c.read?.[uid] || 0);
+      return `<div class="row ${i === cur ? 'on' : ''}" data-id="${esc(i)}"><div class="av">${esc(label(i)[0])}</div><div class="g"><b>${esc(label(i))} ${n ? '🔵' : ''}</b><p>${esc(c.last?.text || 'Belum ada pesan')}</p></div></div>`; }).join('')
+    || '<p style="padding:16px">Tekan 💬 lalu ketik username teman untuk mulai chat.</p>';
+}
+function drawHead() {
+  const c = chats[cur]; if (!c) return;
+  const typing = Object.keys(c.typing || {}).filter(k => k !== uid && c.typing[k]).map(k => users[k]?.name);
+  const u = users[other(c)] || {}, ids = Object.keys(c.members || {});
+  $('title').textContent = label(cur);
+  $('sub').textContent = typing.length ? typing.join(', ') + ' sedang mengetik…'
+    : c.group ? `${ids.length} anggota, ${ids.filter(k => users[k]?.online).length} online`
+    : (u.online ? 'online' : 'terakhir dilihat ' + clock(u.seen)) + (u.bio ? ' | ' + u.bio : '');
+  $('add').classList.toggle('hide', !(c.group && c.admin === uid));
+  $('leave').classList.toggle('hide', !(c.group && c.admin !== uid));
+}
+
+// ---------- Pesan ----------
+function openChat(id) {
+  if (msgRef) msgRef.off();
+  cur = id; msgs = {}; clearCtx(); $('acts').classList.add('hide');
+  $('app').classList.add('open'); $('bar').classList.remove('hide');
+  msgRef = R('msgs/' + id);
+  msgRef.limitToLast(100).on('value', s => { msgs = s.val() || {}; drawMsgs(); markRead(); $('msgs').scrollTop = 1e9; }, fail);
+  drawHead(); drawList();
+}
+function markRead() { if (cur && !document.hidden) R(`chats/${cur}/read/${uid}`).set(NOW); }
+document.addEventListener('visibilitychange', markRead);
+
+function media(m) {
+  const f = m.file; if (!f || !String(f.data).startsWith('data:')) return '';
+  if (/^data:image\//.test(f.data)) return `<img src="${esc(f.data)}" alt="${esc(f.name)}">`;
+  if (/^data:video\//.test(f.data)) return `<video controls width="260" src="${esc(f.data)}"></video>`;
+  if (/^data:audio\//.test(f.data)) return `<audio controls src="${esc(f.data)}"></audio>`;
+  return `<a href="${esc(f.data)}" download="${esc(f.name)}">📄 ${esc(f.name)}</a>`;
+}
+function drawMsgs() {
+  const c = chats[cur]; if (!c) return;
+  const q = $('search').value.toLowerCase(), others = Object.keys(c.members).filter(k => k !== uid);
+  const html = Object.entries(msgs).filter(([, m]) => (m.text || '').toLowerCase().includes(q)).map(([k, m]) => {
+    const mine = m.from === uid, read = others.length && others.every(o => (c.read?.[o] || 0) >= m.t);
+    return `<div class="m ${mine ? 'me' : ''}" data-k="${esc(k)}">${c.group && !mine ? `<b>${esc(users[m.from]?.name)}</b>\n` : ''}${m.fwd ? '<small>↪ Diteruskan</small>\n' : ''}${m.reply ? `<div class="q">${esc(m.reply)}</div>` : ''}${m.del ? '<i>Pesan dihapus</i>' : media(m) + esc(m.text).replace(/@\w+/g, '<b>$&</b>')}<div class="t">${esc(Object.values(m.react || {}).join(''))} ${m.edited ? 'diedit ' : ''}${clock(m.t)} ${mine ? `<span class="${read ? 'read' : ''}">${read ? '✓✓' : '✓'}</span>` : ''}</div></div>`;
+  }).join('');
+  if (html !== shown) $('msgs').innerHTML = shown = html; // agar audio/video tidak terputus
+}
+async function post(chat, data) {
+  await R('msgs/' + chat).push({...data, from: uid, t: NOW});
+  await R(`chats/${chat}/last`).set({text: (data.text || '📎 ' + data.file.name).slice(0, 80), from: uid, t: NOW});
+}
+function clearCtx() { reply = edit = null; $('ctx').classList.add('hide'); $('txt').value = ''; }
+function setTyping(v) { if (cur) R(`chats/${cur}/typing/${uid}`).set(v); }
+async function send() {
+  const text = $('txt').value.trim(); if (!text || !cur) return;
+  const e = edit, r = reply, id = cur; clearCtx(); setTyping(false);
+  try {
+    if (e) await R(`msgs/${id}/${e}`).update({text, edited: true});
+    else await post(id, r ? {text, reply: r} : {text});
+  } catch (x) { fail(x); }
+}
+$('send').onclick = send;
+$('txt').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) send(); };
+$('txt').oninput = () => { setTyping(true); R(`chats/${cur}/typing/${uid}`).onDisconnect().remove(); clearTimeout(typingTimer); typingTimer = setTimeout(() => setTyping(false), 1500); };
+
+function sendBlob(blob, name) {
+  if (blob.size > 700000) return alert('Maksimal 700 KB per file.');
+  const id = cur, r = new FileReader();
+  r.onload = () => post(id, {text: '', file: {name, data: r.result}}).catch(fail);
+  r.readAsDataURL(blob);
+}
+$('att').onclick = () => $('file').click();
+$('file').onchange = e => { const f = e.target.files[0]; if (f) sendBlob(f, f.name); e.target.value = ''; };
+$('mic').onclick = async () => {
+  if (rec) return rec.stop();
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({audio: true}), parts = [], id = cur;
+    rec = new MediaRecorder(stream);
+    rec.ondataavailable = e => parts.push(e.data);
+    rec.onstop = () => { stream.getTracks().forEach(t => t.stop()); $('mic').textContent = '🎤'; if (id === cur) sendBlob(new Blob(parts, {type: rec.mimeType.split(';')[0]}), 'Pesan suara'); rec = null; };
+    rec.start(); $('mic').textContent = '⏹️';
+  } catch (e) { fail(e); }
+};
+
+// ---------- Menu pesan ----------
+function actions(list) {
+  const a = $('acts'); a.innerHTML = ''; a.classList.remove('hide');
+  [...list, ['✖', () => {}]].forEach(([t, fn]) => { const b = document.createElement('button'); b.textContent = t; b.onclick = () => { a.classList.add('hide'); fn(); }; a.append(b); });
+}
+$('emo').onclick = () => actions(['😀','😂','😍','🙏','👍','❤️','🔥','🎉','😢','😎'].map(x => [x, () => $('txt').value += x]));
+$('msgs').onclick = e => {
+  const el = e.target.closest('.m'); if (!el || e.target.closest('a,audio,video')) return;
+  const k = el.dataset.k, m = msgs[k], path = `msgs/${cur}/${k}`; if (m.del) return;
+  const list = ['👍','❤️','😂'].map(x => [x, () => R(`${path}/react/${uid}`).set(x).catch(fail)]);
+  list.push(['Balas', () => { reply = (m.text || m.file.name).slice(0, 100); $('ctx').textContent = 'Membalas: ' + reply; $('ctx').classList.remove('hide'); $('txt').focus(); }]);
+  list.push(['Salin', () => navigator.clipboard.writeText(m.text).catch(fail)]);
+  list.push(['Teruskan', () => actions(Object.keys(chats).map(i => [label(i), () => post(i, m.file ? {text: m.text, file: m.file, fwd: true} : {text: m.text, fwd: true}).catch(fail)]))]);
+  if (m.from === uid) {
+    if (!m.file) list.push(['Edit', () => { edit = k; $('txt').value = m.text; $('ctx').textContent = 'Mengedit pesan'; $('ctx').classList.remove('hide'); }]);
+    list.push(['Hapus', () => confirm('Hapus pesan ini?') && R(path).update({del: true, text: '', file: null, reply: null}).catch(fail)]);
+  }
+  actions(list);
+};
+
+// ---------- Chat & grup baru ----------
+async function findUser(name) {
+  const id = (await R('usernames/' + name.trim().replace('@', '').toLowerCase()).get()).val();
+  if (!id) throw new Error(`Username "${name}" tidak ditemukan`);
+  return id;
+}
+async function link(id, members) { for (const m of members) await R(`userChats/${m}/${id}`).set(true); }
+$('dm').onclick = async () => {
+  const n = prompt('Username teman:'); if (!n) return;
+  try {
+    const o = await findUser(n); if (o === uid) return alert('Itu username Anda sendiri.');
+    const id = [uid, o].sort().join('_');
+    if (!(await R('chats/' + id).get()).exists()) await R('chats/' + id).set({group: false, members: {[uid]: true, [o]: true}});
+    await link(id, [uid, o]); openChat(id);
+  } catch (e) { fail(e); }
+};
+$('grp').onclick = async () => {
+  const name = prompt('Nama grup:')?.trim(), list = name && prompt('Username anggota, pisahkan dengan koma:');
+  if (!list) return;
+  try {
+    const ids = [uid, ...await Promise.all(list.split(',').filter(x => x.trim()).map(findUser))];
+    const id = 'grp-' + R('chats').push().key;
+    await R('chats/' + id).set({group: true, name, admin: uid, members: Object.fromEntries(ids.map(i => [i, true]))});
+    await link(id, new Set(ids)); openChat(id);
+  } catch (e) { fail(e); }
+};
+$('add').onclick = async () => {
+  const n = prompt('Username anggota baru:'); if (!n) return;
+  try { const o = await findUser(n); await R(`chats/${cur}/members/${o}`).set(true); await link(cur, [o]); } catch (e) { fail(e); }
+};
+$('leave').onclick = async () => {
+  if (!confirm('Keluar dari grup?')) return;
+  const id = cur;
+  try { await db.ref().update({[`chats/${id}/members/${uid}`]: null, [`userChats/${uid}/${id}`]: null}); location.reload(); } catch (e) { fail(e); }
+};
+$('prof').onclick = () => {
+  const name = prompt('Nama:', me.name); if (!name?.trim()) return;
+  const bio = prompt('Bio:', me.bio || '') ?? '';
+  R('users/' + uid).update({name: name.trim(), bio}).catch(fail);
+};
+$('list').onclick = e => { const r = e.target.closest('.row'); if (r) openChat(r.dataset.id); };
+$('back').onclick = () => $('app').classList.remove('open');
+$('find').oninput = drawList; $('search').oninput = drawMsgs;
+$('theme').onclick = () => { try { localStorage.dark = document.body.classList.toggle('dark') ? 1 : ''; } catch {} };
+try { if (localStorage.dark) document.body.classList.add('dark'); } catch {}
+</script></body></html>
