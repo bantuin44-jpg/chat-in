@@ -433,6 +433,10 @@ function chatMenu() {
   if (o) l.push(
     [me.block?.[o] ? 'Buka blokir' : 'Blokir', () => setBlock(o, !me.block?.[o]).catch(fail)]);
   if (chats[id].group && chats[id].admin === uid) l.push(['Foto grup', () => pick(async f => { try { await R(`chats/${id}/photo`).set(await shrink(f)); } catch (e) { fail(e); } })]);
+  l.push(['🗑 Hapus chat', async () => {
+    if (!confirm('Hapus chat ini? Riwayat hanya hilang di sisi Anda.')) return;
+    try { await R(`prefs/${uid}/${id}/clear`).set(NOW); location.reload(); } catch (e) { fail(e); }
+  }]);
   l.push(['Lapor', () => { const why = prompt('Alasan laporan:'); if (why) R('reports').push({by: uid, chat: id, target: o || id, why: why.slice(0, 300), t: NOW}).then(() => alert('Laporan terkirim.')).catch(fail); }]);
   actions(l);
 }
@@ -633,6 +637,17 @@ $('vc').onclick = () => dial(cur, true); $('tc').onclick = () => dial(cur, false
 $('sb').onclick = () => { $('search').classList.toggle('show'); $('search').value = ''; drawMsgs(); };
 const head0 = drawHead;
 drawHead = () => { head0(); const dm = !!peer(cur); $('vc').classList.toggle('hide', !dm); $('tc').classList.toggle('hide', !dm); };
+
+// ====== Hapus chat (di sisi sendiri) ======
+const listDel = drawList, msgsDel = drawMsgs;
+drawList = () => {
+  listDel();
+  $('list').querySelectorAll('.row').forEach(r => { const i = r.dataset.id, t = pref(i).clear; if (t && (chats[i].last?.t || 0) <= t) r.remove(); });
+};
+drawMsgs = () => {
+  msgsDel(); const t = pref(cur).clear; if (!t) return;
+  $('msgs').querySelectorAll('.m').forEach(el => { if ((msgs[el.dataset.k]?.t || 0) <= t) el.remove(); });
+};
 
 // ====== Permintaan chat ======
 document.head.insertAdjacentHTML('beforeend', '<style>main.locked #bar,main.locked #acts,main.locked #ctx,main.locked #vc,main.locked #tc{display:none!important}#req{padding:14px;text-align:center;background:var(--pn);border-top:1px solid var(--ln)}#req div{display:flex;gap:8px;margin-top:10px}#req button{flex:1;border:1px solid var(--ln)}#req button.p{border:0}</style>');
