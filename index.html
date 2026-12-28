@@ -540,6 +540,7 @@ async function admin() {
 // Menu utama: status, QR, broadcast
 function mainMenu() {
   const el = box('Menu');
+  btn(el, '👤 Kontak saya', showContacts);
   btn(el, 'Status', showStatus);
   btn(el, 'QR saya', () => { const q = box('Pindai untuk chat dengan saya'); new QRCode(q, {text: location.origin + location.pathname + '?add=' + encodeURIComponent(auth.currentUser.email), width: 220, height: 220}); });
   btn(el, 'Broadcast', () => { const b = box('Broadcast'); Object.keys(chats).filter(peer).forEach(i => b.insertAdjacentHTML('beforeend', `<label style="display:block"><input type="checkbox" style="width:auto" value="${esc(i)}"> ${esc(label(i))}</label>`));
@@ -637,6 +638,25 @@ $('vc').onclick = () => dial(cur, true); $('tc').onclick = () => dial(cur, false
 $('sb').onclick = () => { $('search').classList.toggle('show'); $('search').value = ''; drawMsgs(); };
 const head0 = drawHead;
 drawHead = () => { head0(); const dm = !!peer(cur); $('vc').classList.toggle('hide', !dm); $('tc').classList.toggle('hide', !dm); };
+
+// ====== Kontak saya ======
+// Kontak = lawan bicara di chat pribadi yang sudah diterima
+function showContacts() {
+  const el = box('Kontak saya');
+  const list = Object.keys(chats).filter(i => peer(i) && !chats[i].pending)
+    .map(i => ({i, o: peer(i), u: users[peer(i)] || {}}))
+    .sort((a, b) => (a.u.name || '').localeCompare(b.u.name || '', 'id'));
+  if (!list.length) return void (el.innerHTML = '<p><small>Belum ada kontak.</small></p>');
+  el.innerHTML = `<input placeholder="Cari nama" aria-label="Cari nama"><p><small>${list.length} kontak</small></p>`;
+  const rows = list.map(({i, o, u}) => {
+    const b = document.createElement('button'); b.className = 'row'; b.style.cssText = 'width:100%;text-align:left;align-items:center';
+    const info = me.block?.[o] ? 'Diblokir' : u.online ? 'Online' : u.bio || '';
+    b.innerHTML = `<span class="av">${avatar(i)}</span><span class="g"><b>${esc(u.name || 'Pengguna')}</b><small>${esc(info)}</small></span>`;
+    b.onclick = () => { $('box').close(); openChat(i); };
+    el.append(b); return [b, (u.name || '').toLowerCase()];
+  });
+  el.querySelector('input').oninput = e => { const q = e.target.value.toLowerCase(); rows.forEach(([b, n]) => b.classList.toggle('hide', !n.includes(q))); };
+}
 
 // ====== Hapus chat (di sisi sendiri) ======
 const listDel = drawList, msgsDel = drawMsgs;
