@@ -174,7 +174,7 @@ function listen(id) {
     if (l && l.t > last && l.from !== uid) {
       last = l.t;
       if (!me?.pref?.[id]?.mute && !blocked(id)) chime();
-      if (document.hidden && !me?.pref?.[id]?.mute && window.Notification?.permission === 'granted') new Notification(label(id), {body: l.text});
+      if (document.hidden && !me?.pref?.[id]?.mute && window.Notification?.permission === 'granted') notify(label(id), {body: l.text, tag: id, renotify: true});
     }
     drawList(); if (id === cur) { drawHead(); drawMsgs(); }
   }, () => {});
@@ -424,12 +424,24 @@ function mainMenu() {
   btn(el, 'Panel admin', admin);
 }
 
+// ====== Notifikasi (lewat service worker agar jalan di Android) ======
+const swReg = navigator.serviceWorker ? navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).catch(() => null) : Promise.resolve(null);
+const askNotif = () => { if (window.Notification?.permission === 'default') Notification.requestPermission(); };
+document.addEventListener('click', askNotif);
+async function notify(title, opts) {
+  if (window.Notification?.permission !== 'granted') return;
+  const reg = await swReg;
+  try { reg ? await reg.showNotification(title, opts) : new Notification(title, opts); } catch (e) { console.warn(e); }
+}
+async function clearCallNotif() { (await (await swReg)?.getNotifications({tag: 'call'}))?.forEach(n => n.close()); }
+
 // Panggilan WebRTC (sinyal lewat Realtime Database)
 let pc, stream, callRef;
 // Isi server TURN di sini bila panggilan gagal tersambung, contoh: {urls:'turn:host:3478', username:'..', credential:'..'}
 const TURN = [];
 function ask(text) { return new Promise(ok => { const d = $('ring'); $('rtext').textContent = text; d.returnValue = '';
-  $('yes').onclick = () => d.close('y'); $('no').onclick = () => d.close(''); d.onclose = () => { stopTone(); ok(d.returnValue === 'y'); }; d.showModal(); play(ringtone, 2500); }); }
+  $('yes').onclick = () => d.close('y'); $('no').onclick = () => d.close(''); d.onclose = () => { stopTone(); clearCallNotif(); ok(d.returnValue === 'y'); }; d.showModal(); play(ringtone, 2500);
+  if (document.hidden) notify('📞 ' + text, {body: 'Ketuk untuk menjawab', tag: 'call', renotify: true, requireInteraction: true, vibrate: [500, 300, 500, 300, 500]}); }); }
 function endCall(remove = true) {
   stopTone(); clearTimeout(noAnswer);
   if (callRef) { callRef.off('value'); if (remove) callRef.remove().catch(() => {}); }
