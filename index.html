@@ -1,82 +1,396 @@
 <!doctype html>
-<html lang="id"><head><meta charset="utf-8">
+<html lang="id">
+<head>
+<meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="icon" href="data:,">
 <title>Chat-IN Meet</title>
 <style>
-:root{--bg:#0f1a1c;--panel:#182629;--line:#2b3d41;--text:#eaf2f1;--dim:#93a8a8;--accent:#2fbf8f;--bad:#e5534b;color-scheme:dark}
-*{box-sizing:border-box;margin:0}
-body{font:15px/1.45 system-ui,sans-serif;background:var(--bg);color:var(--text);height:100dvh;overflow:hidden}
+:root{
+  --bg:#0b1214;
+  --bg-grad:radial-gradient(circle at 50% 0%,#15292d 0%,#0b1214 60%);
+  --panel:#131f22;
+  --panel-2:#1b2c30;
+  --line:#24383d;
+  --text:#f0f6f5;
+  --dim:#8ea6a6;
+  --accent:#2fbf8f;
+  --accent-hover:#38d39f;
+  --bad:#e5534b;
+  --bad-hover:#f0655d;
+  --warn:#ffd479;
+  color-scheme:dark;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+  font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
+  background:var(--bg-grad);
+  background-color:var(--bg);
+  color:var(--text);
+  height:100dvh;
+  overflow:hidden;
+  -webkit-font-smoothing:antialiased;
+}
 [hidden]{display:none!important}
-button,input{font:inherit;color:inherit;border:1px solid var(--line);border-radius:10px;padding:10px 14px;background:var(--panel)}
-button{cursor:pointer}button:disabled{opacity:.4;cursor:default}
-button.main{background:var(--accent);border-color:var(--accent);color:#06251b;font-weight:600}
-button.off,button.bad{background:var(--bad);border-color:var(--bad)}
-.card{max-width:360px;margin:8dvh auto;padding:20px;display:grid;gap:10px;max-height:90dvh;overflow:auto}
-#meet{height:100%;display:flex;flex-direction:column}
-header{display:flex;gap:8px;align-items:center;padding:8px 12px}header b{flex:1}
-#body{flex:1;display:flex;min-height:0}
-#stage{flex:1;display:flex;flex-direction:column;gap:8px;padding:8px;min-width:0}
-#screen{flex:1;min-height:0;position:relative;background:#000;border-radius:12px}
+button,input{
+  font:inherit;
+  color:inherit;
+  border:1px solid var(--line);
+  border-radius:12px;
+  padding:11px 14px;
+  background:var(--panel-2);
+  outline:none;
+  transition:all .18s ease;
+}
+input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(47,191,143,.18)}
+input::placeholder{color:#678080}
+button{cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:7px;font-weight:500}
+button:hover:not(:disabled){filter:brightness(1.1);transform:translateY(-1px)}
+button:active:not(:disabled){transform:translateY(0)}
+button:disabled{opacity:.4;cursor:default}
+button.main{background:var(--accent);border-color:var(--accent);color:#042016;font-weight:600}
+button.main:hover:not(:disabled){background:var(--accent-hover);border-color:var(--accent-hover)}
+button.off,button.bad{background:var(--bad);border-color:var(--bad);color:#fff}
+button.off:hover:not(:disabled),button.bad:hover:not(:disabled){background:var(--bad-hover);border-color:var(--bad-hover)}
+button.ghost{background:transparent;border-color:var(--line)}
+button.ghost:hover:not(:disabled){background:rgba(255,255,255,.06)}
+
+/* Auth & Lobby Card */
+.auth-wrap{
+  height:100dvh;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding:16px;
+  overflow:auto;
+}
+.card{
+  width:100%;
+  max-width:390px;
+  background:rgba(19,31,34,.92);
+  backdrop-filter:blur(16px);
+  border:1px solid var(--line);
+  border-radius:22px;
+  padding:28px 24px;
+  display:grid;
+  gap:14px;
+  box-shadow:0 24px 60px rgba(0,0,0,.45);
+}
+.brand{display:flex;align-items:center;gap:12px;margin-bottom:4px}
+.brand-icon{
+  width:42px;height:42px;border-radius:12px;
+  background:linear-gradient(135deg,#2fbf8f,#147a59);
+  display:grid;place-items:center;color:#042016;
+  box-shadow:0 6px 20px rgba(47,191,143,.28);
+}
+.brand h1{font-size:22px;letter-spacing:-.02em;line-height:1.15}
+.brand p{font-size:13px;color:var(--dim)}
+.field{display:grid;gap:6px}
+.field label{font-size:12.5px;color:var(--dim);font-weight:500;margin-left:2px}
+.divider{
+  display:flex;align-items:center;gap:10px;
+  color:var(--dim);font-size:12px;margin:2px 0;
+}
+.divider::before,.divider::after{content:"";flex:1;height:1px;background:var(--line)}
+#code{
+  text-align:center;
+  font-size:20px;
+  font-weight:700;
+  letter-spacing:.28em;
+  font-variant-numeric:tabular-nums;
+}
+#code::placeholder{letter-spacing:normal;font-size:14px;font-weight:400}
+.note{color:var(--dim);font-size:13px;text-align:center}
+
+/* Meeting Room */
+#meet{height:100dvh;display:flex;flex-direction:column;background:#0a1012}
+header{
+  display:flex;gap:10px;align-items:center;
+  padding:10px 16px;
+  border-bottom:1px solid var(--line);
+  background:rgba(15,25,28,.9);
+  backdrop-filter:blur(10px);
+  z-index:10;
+}
+.room-badge{
+  display:flex;align-items:center;gap:8px;
+  background:var(--panel-2);
+  border:1px solid var(--line);
+  padding:5px 12px;
+  border-radius:999px;
+  font-size:13px;
+}
+.room-badge .dot{width:8px;height:8px;border-radius:50%;background:var(--accent);box-shadow:0 0 8px var(--accent)}
+.room-badge b{letter-spacing:.12em;font-variant-numeric:tabular-nums;font-size:14px}
+header .spacer{flex:1}
+header button{padding:7px 12px;font-size:13px;border-radius:10px}
+
+#status{
+  color:var(--warn);
+  text-align:center;
+  font-size:13px;
+  padding:0 12px;
+  line-height:1.8;
+  background:rgba(255,212,121,.08);
+}
+#status:empty{display:none}
+
+#body{flex:1;display:flex;min-height:0;position:relative}
+#stage{flex:1;display:flex;flex-direction:column;gap:10px;padding:12px;min-width:0}
+#screen{flex:1;min-height:0;position:relative;background:#000;border-radius:16px;overflow:hidden;border:1px solid var(--line)}
 #screen video{width:100%;height:100%;object-fit:contain}
-#screen button{position:absolute;right:8px;top:8px}
-#grid{flex:1;min-height:0;display:grid;gap:8px;grid-auto-rows:1fr;overflow:auto}
-#stage.sharing #grid{flex:0 0 120px;display:flex}#stage.sharing .tile{flex:0 0 170px}
-.tile{position:relative;background:var(--panel);border-radius:12px;overflow:hidden;min-height:110px;display:grid;place-items:center;border:3px solid transparent}
-.tile.speak{border-color:var(--accent)}
+#screen button{position:absolute;right:12px;top:12px;padding:7px 12px;font-size:13px;background:rgba(0,0,0,.65);backdrop-filter:blur(6px)}
+
+#grid{
+  flex:1;min-height:0;
+  display:grid;gap:10px;
+  grid-auto-rows:1fr;
+  overflow:auto;
+}
+#stage.sharing #grid{flex:0 0 128px;display:flex;overflow-x:auto;overflow-y:hidden}
+#stage.sharing .tile{flex:0 0 190px;min-height:100%}
+
+.tile{
+  position:relative;
+  background:linear-gradient(145deg,#18282c,#101b1e);
+  border-radius:16px;
+  overflow:hidden;
+  min-height:120px;
+  display:grid;
+  place-items:center;
+  border:2px solid var(--line);
+  transition:border-color .2s,box-shadow .2s;
+}
+.tile.speak{border-color:var(--accent);box-shadow:0 0 0 3px rgba(47,191,143,.22)}
 .tile video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .tile.me video{transform:scaleX(-1)}
-.tile i{font:600 36px system-ui;color:var(--dim)}
-.tile span{position:absolute;left:6px;bottom:6px;background:#000a;padding:2px 8px;border-radius:6px;font-size:13px}
-aside{width:320px;border-left:1px solid var(--line);display:flex;flex-direction:column;padding:10px;gap:8px;background:var(--bg)}
-.list{flex:1;overflow:auto;overflow-wrap:anywhere}
-.row{display:flex;gap:6px;align-items:center;padding:4px 0}.row b{flex:1;font-weight:400}.row button{padding:4px 8px;font-size:13px}
-.note{color:var(--dim);font-size:13px}
-#send{display:flex;gap:6px}#send input{flex:1;min-width:0}
-nav{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;padding:8px 8px calc(8px + env(safe-area-inset-bottom))}
-#status{color:#ffd479;text-align:center;min-height:1.4em;font-size:13px}
-@media(max-width:760px){aside{position:fixed;inset:52px 0 0 0;width:auto;z-index:5;bottom:120px}nav button{padding:9px 10px;font-size:13px}}
-</style></head><body>
-<section id="auth" class="card">
-  <h1>Chat-IN Meet</h1>
-  <input id="em" type="email" placeholder="Email" autocomplete="email">
-  <input id="pw" type="password" placeholder="Kata sandi" autocomplete="current-password">
-  <button id="login" class="main">Masuk</button><button id="reg">Daftar akun baru</button><p class="note" id="info"></p>
-</section>
-<section id="lobby" class="card" hidden>
-  <h1>Mulai meeting</h1>
-  <input id="name" placeholder="Nama Anda" maxlength="40">
-  <button id="create" class="main">Buat room</button>
-  <input id="code" placeholder="Kode atau link undangan">
-  <button id="join">Gabung</button><button id="logout">Keluar akun</button>
-</section>
+.tile i{
+  font:700 30px system-ui;
+  color:#e4f5ef;
+  width:72px;height:72px;
+  border-radius:50%;
+  background:linear-gradient(135deg,#254248,#192f34);
+  border:2px solid #305259;
+  display:grid;place-items:center;
+  font-style:normal;
+}
+.tile span{
+  position:absolute;left:10px;bottom:10px;
+  background:rgba(0,0,0,.62);
+  backdrop-filter:blur(6px);
+  padding:4px 10px;
+  border-radius:8px;
+  font-size:12.5px;
+  font-weight:500;
+  max-width:calc(100% - 20px);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+
+/* Side Panel (People & Chat) */
+aside{
+  width:320px;
+  border-left:1px solid var(--line);
+  display:flex;flex-direction:column;
+  background:rgba(15,24,27,.97);
+  z-index:15;
+}
+.aside-head{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:12px 14px;
+  border-bottom:1px solid var(--line);
+  font-weight:600;
+  font-size:14px;
+}
+.aside-head button{padding:4px 9px;font-size:12px;border-radius:8px}
+.aside-body{flex:1;display:flex;flex-direction:column;padding:12px;gap:10px;min-height:0}
+.switch-row{
+  display:flex;align-items:center;gap:8px;
+  background:var(--panel-2);
+  padding:9px 12px;
+  border-radius:10px;
+  font-size:13px;
+  cursor:pointer;
+}
+.switch-row input{width:16px;height:16px;accent-color:var(--accent);padding:0}
+.list{flex:1;overflow:auto;overflow-wrap:anywhere;display:flex;flex-direction:column;gap:6px}
+.row{
+  display:flex;gap:8px;align-items:center;
+  padding:8px 10px;
+  background:var(--panel-2);
+  border-radius:10px;
+}
+.row b{flex:1;font-weight:500;font-size:13.5px}
+.row button{padding:5px 9px;font-size:12px;border-radius:8px}
+.chat-msg{
+  background:var(--panel-2);
+  padding:8px 11px;
+  border-radius:12px;
+  font-size:13.5px;
+  align-self:flex-start;
+  max-width:92%;
+}
+.chat-msg.me{background:rgba(47,191,143,.18);border:1px solid rgba(47,191,143,.3);align-self:flex-end}
+.chat-msg strong{display:block;font-size:11.5px;color:var(--accent);margin-bottom:2px}
+#send{display:flex;gap:6px}
+#send input{flex:1;min-width:0;padding:9px 12px;font-size:14px}
+#send button{padding:9px 14px}
+
+/* Bottom Floating Controls */
+nav{
+  display:flex;gap:8px;
+  justify-content:center;
+  align-items:center;
+  flex-wrap:wrap;
+  padding:10px 12px calc(12px + env(safe-area-inset-bottom));
+  background:rgba(13,21,24,.94);
+  border-top:1px solid var(--line);
+}
+nav button{
+  padding:10px 14px;
+  border-radius:14px;
+  font-size:13.5px;
+}
+nav button svg{width:17px;height:17px;flex-shrink:0}
+nav button.active-panel{border-color:var(--accent);color:var(--accent);background:rgba(47,191,143,.12)}
+
+@media(max-width:760px){
+  aside{
+    position:fixed;
+    inset:56px 10px calc(86px + env(safe-area-inset-bottom)) 10px;
+    width:auto;
+    border:1px solid var(--line);
+    border-radius:16px;
+    box-shadow:0 20px 50px rgba(0,0,0,.6);
+  }
+  nav{gap:6px;padding:8px 8px calc(10px + env(safe-area-inset-bottom))}
+  nav button{padding:9px 11px;font-size:12.5px}
+  nav button span.lbl{display:none}
+  nav button#leave span.lbl{display:inline}
+}
+</style>
+</head>
+<body>
+
+<div id="auth" class="auth-wrap">
+  <section class="card">
+    <div class="brand">
+      <div class="brand-icon">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>
+      </div>
+      <div>
+        <h1>Chat-IN Meet</h1>
+        <p>Masuk untuk memulai video meeting</p>
+      </div>
+    </div>
+    <div class="field">
+      <label for="em">Email</label>
+      <input id="em" type="email" placeholder="nama@email.com" autocomplete="email">
+    </div>
+    <div class="field">
+      <label for="pw">Kata sandi</label>
+      <input id="pw" type="password" placeholder="••••••••" autocomplete="current-password">
+    </div>
+    <button id="login" class="main">Masuk</button>
+    <button id="reg" class="ghost">Daftar akun baru</button>
+    <p class="note" id="info"></p>
+  </section>
+</div>
+
+<div id="lobby" class="auth-wrap" hidden>
+  <section class="card">
+    <div class="brand">
+      <div class="brand-icon">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>
+      </div>
+      <div>
+        <h1>Mulai Meeting</h1>
+        <p>Buat ruang baru atau gabung kode 6 angka</p>
+      </div>
+    </div>
+    <div class="field">
+      <label for="name">Nama tampilan</label>
+      <input id="name" placeholder="Nama Anda" maxlength="40">
+    </div>
+    <button id="create" class="main">Buat Room Baru</button>
+    <div class="divider">atau gabung room</div>
+    <div class="field">
+      <label for="code">Kode room (6 angka) atau link undangan</label>
+      <input id="code" inputmode="numeric" placeholder="Contoh: 482910" maxlength="80">
+    </div>
+    <button id="join">Gabung Meeting</button>
+    <button id="logout" class="ghost">Keluar akun</button>
+  </section>
+</div>
+
 <main id="meet" hidden>
-  <header><b id="title"></b><button id="copy">Salin link</button></header>
+  <header>
+    <div class="room-badge"><span class="dot"></span><span>Kode:</span><b id="title">------</b></div>
+    <div class="spacer"></div>
+    <button id="copy" class="ghost">Salin Link</button>
+  </header>
   <div id="status" role="status"></div>
   <div id="body">
     <div id="stage">
       <div id="screen" hidden><video autoplay playsinline muted></video><button id="full">Perbesar</button></div>
       <div id="grid"></div>
     </div>
-    <aside id="people" hidden><label id="allowBox"><input type="checkbox" id="allow"> Peserta boleh berbagi layar</label><div class="list" id="plist"></div></aside>
-    <aside id="chat" hidden><div class="list" id="msgs" aria-live="polite"></div><form id="send"><input id="msg" placeholder="Pesan untuk semua" maxlength="1000"><button class="main">Kirim</button></form></aside>
+    <aside id="people" hidden>
+      <div class="aside-head"><span>Peserta</span><button id="closePeople" class="ghost">Tutup</button></div>
+      <div class="aside-body">
+        <label id="allowBox" class="switch-row"><input type="checkbox" id="allow"> Peserta boleh berbagi layar</label>
+        <div class="list" id="plist"></div>
+      </div>
+    </aside>
+    <aside id="chat" hidden>
+      <div class="aside-head"><span>Chat</span><button id="closeChat" class="ghost">Tutup</button></div>
+      <div class="aside-body">
+        <div class="list" id="msgs" aria-live="polite"></div>
+        <form id="send"><input id="msg" placeholder="Tulis pesan…" maxlength="1000"><button class="main">Kirim</button></form>
+      </div>
+    </aside>
   </div>
   <nav>
-    <button id="mic">Mikrofon</button><button id="cam">Kamera</button><button id="share">Bagikan layar</button>
-    <button id="view" hidden>Lihat video</button><button id="sound" hidden class="main">Aktifkan suara</button>
-    <button id="bPeople">Peserta</button><button id="bChat">Chat</button><button id="leave" class="bad">Tinggalkan</button>
+    <button id="mic" title="Mikrofon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+      <span class="lbl" id="micLbl">Mikrofon</span>
+    </button>
+    <button id="cam" title="Kamera">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>
+      <span class="lbl" id="camLbl">Kamera</span>
+    </button>
+    <button id="share" title="Bagikan layar">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+      <span class="lbl" id="shareLbl">Layar</span>
+    </button>
+    <button id="view" hidden>Lihat video</button>
+    <button id="sound" hidden class="main">Aktifkan suara</button>
+    <button id="bPeople" title="Peserta">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+      <span class="lbl" id="pLbl">Peserta</span>
+    </button>
+    <button id="bChat" title="Chat">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+      <span class="lbl" id="cLbl">Chat</span>
+    </button>
+    <button id="leave" class="bad" title="Tinggalkan">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+      <span class="lbl">Keluar</span>
+    </button>
   </nav>
 </main>
+
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script>
 firebase.initializeApp({apiKey:"AIzaSyDYx-dundQ8xjWpZmkMxk-xazTBlZDZnBs",authDomain:"in-chat-9d734.firebaseapp.com",databaseURL:"https://in-chat-9d734-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"in-chat-9d734",appId:"1:1009547141354:web:18af1f674a405f21d1b793"});
-// Tambahkan server TURN di sini jika panggilan antarjaringan gagal: {urls:'turn:host:3478',username:'..',credential:'..'}
 const ICE=[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}];
 const auth=firebase.auth(), db=firebase.database();
 const $=id=>document.getElementById(id);
 const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e};
+// Generator kode room 6 angka
+const rid6=()=>{const n=new Uint32Array(1);crypto.getRandomValues(n);return String(n[0]%1000000).padStart(6,'0')};
+// Generator ID sinyal internal tetap unik
 const rid=()=>Array.from(crypto.getRandomValues(new Uint8Array(6)),b=>b.toString(16).padStart(2,'0')).join('');
 let S=null, unread=0, ac;
 const show=id=>['auth','lobby','meet'].forEach(x=>$(x).hidden=x!==id);
@@ -104,23 +418,33 @@ function enterLobby(u){
 }
 auth.onAuthStateChanged(u=>{if(u?.emailVerified)enterLobby(u);else{leave();show('auth')}});
 $('create').onclick=run(async()=>{
-  const code=rid(), ref=db.ref('meet/'+code);
+  let code=rid6();
+  for(let i=0;i<5;i++){
+    const exists=(await db.ref('meet/'+code+'/host').get()).exists();
+    if(!exists)break;
+    code=rid6();
+  }
+  const ref=db.ref('meet/'+code);
   await ref.child('host').set(auth.currentUser.uid);await ref.child('share').set(true);
   await join(code);
 });
-$('join').onclick=run(()=>join($('code').value.trim().split('room=').pop()));
+$('join').onclick=run(()=>{
+  const raw=$('code').value.trim();
+  const code=(raw.includes('room=')?raw.split('room=').pop().split('&')[0]:raw).replace(/\D/g,'');
+  return join(code);
+});
 
 async function join(code){
-  if(!/^[a-f0-9]{12}$/.test(code))throw new Error('Kode room harus 12 karakter.');
+  if(!/^\d{6}$/.test(code))throw new Error('Kode room harus 6 angka.');
   if(S)return;
   if(!window.RTCPeerConnection||!navigator.mediaDevices)throw new Error('Buka lewat HTTPS dengan Chrome, Edge, Firefox, atau Safari terbaru.');
   ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume();
   const uid=auth.currentUser.uid, ref=db.ref('meet/'+code);
   const host=(await ref.child('host').get()).val();
-  if(!host)throw new Error('Room tidak ditemukan.');
+  if(!host)throw new Error('Room dengan kode '+code+' tidak ditemukan.');
   if((await ref.child('banned/'+uid).get()).exists())throw new Error('Anda telah dikeluarkan dari room ini.');
   const s=S={code,ref,uid,host,share:true,peers:{},pcs:{},tracks:[null,null,null,null],subs:[],showVideo:false,queue:Promise.resolve(),me:{name:$('name').value.trim().slice(0,40)||'Peserta',mic:false,cam:false,scr:false}};
-  $('grid').replaceChildren();$('msgs').replaceChildren();$('title').textContent='Room '+code;
+  $('grid').replaceChildren();$('msgs').replaceChildren();$('title').textContent=code;
   history.replaceState(null,'','?room='+code);show('meet');status('Menyiapkan kamera dan mikrofon…');
   for(const [i,c] of [[0,{audio:{echoCancellation:true,noiseSuppression:true}}],[1,{video:{width:{ideal:640},height:{ideal:360}}}]]){
     try{const t=(await navigator.mediaDevices.getUserMedia(c)).getTracks()[0];if(S!==s)return t.stop();s.tracks[i]=t;s.me[i?'cam':'mic']=true}
@@ -267,7 +591,7 @@ function render(){
     if(!t){t=el('div','','tile'+(id===s.uid?' me':''));t.dataset.id=id;const v=el('video');v.autoplay=v.playsInline=v.muted=true;t.append(el('i'),v,el('span'));$('grid').append(t)}
     const [i,v,label]=t.children, tracks=id===s.uid?s.tracks:s.pcs[id]?.tracks||[];
     play(v,p.cam&&tracks[1]||null);v.hidden=!v.track;i.textContent=(p.name||'?')[0].toUpperCase();
-    label.textContent=p.name+(id===s.uid?' (Anda)':'')+(id===s.host?', host':'')+(p.mic?'':' 🔇');
+    label.textContent=p.name+(id===s.uid?' (Anda)':'')+(id===s.host?' • Host':'')+(p.mic?'':' 🔇');
     if(p.scr&&(s.share||id===s.host)&&tracks[2])shared=tracks[2];
   }
   const big=!!shared&&!s.showVideo;
@@ -275,13 +599,16 @@ function render(){
   $('screen').hidden=!big;$('stage').classList.toggle('sharing',big);
   $('grid').style.gridTemplateColumns=`repeat(${Math.min(Math.ceil(Math.sqrt(all.length)),innerWidth<760?2:4)},1fr)`;
   $('view').hidden=!shared;$('view').textContent=big?'Lihat video':'Lihat layar';
-  for(const [id,k,a,b] of [['mic','mic','Matikan mik','Nyalakan mik'],['cam','cam','Matikan kamera','Nyalakan kamera']]){$(id).textContent=s.me[k]?a:b;$(id).classList.toggle('off',!s.me[k])}
+  for(const [id,lbl,k,a,b] of [['mic','micLbl','mic','Mikrofon','Mik mati'],['cam','camLbl','cam','Kamera','Kam mati']]){
+    $(lbl).textContent=s.me[k]?a:b;
+    $(id).classList.toggle('off',!s.me[k]);
+  }
   $('share').disabled=!navigator.mediaDevices.getDisplayMedia||!(host||s.share);
-  $('share').textContent=s.me.scr?'Berhenti berbagi':'Bagikan layar';
+  $('shareLbl').textContent=s.me.scr?'Stop layar':'Layar';
   $('allowBox').hidden=!host;$('allow').checked=s.share;
-  $('bPeople').textContent=`Peserta (${all.length})`;
+  $('pLbl').textContent=`Peserta (${all.length})`;
   $('plist').replaceChildren(...all.map(([id,p])=>{
-    const row=el('div','','row');row.append(el('b',p.name));
+    const row=el('div','','row');row.append(el('b',p.name+(id===s.host?' (Host)':'')));
     if(host&&id!==s.uid){
       const m=el('button','Bisukan');m.disabled=!p.mic;m.onclick=run(()=>s.ref.child('cmd/'+id).set(Date.now()));
       const k=el('button','Keluarkan','bad');k.onclick=run(async()=>{await s.ref.child('banned/'+id).set(true);await s.ref.child('peers/'+id).remove()});
@@ -292,8 +619,11 @@ function render(){
 }
 function note(t){$('msgs').append(el('p',t,'note'));status(t);setTimeout(()=>{if($('status').textContent===t)status()},3000)}
 function addMsg(m,s){
-  const p=el('p');p.append(el('strong',(m.from===s.uid?'Anda':m.name)+': '),m.text);$('msgs').append(p);$('msgs').scrollTop=1e9;
-  if($('chat').hidden&&m.from!==s.uid)$('bChat').textContent=`Chat (${++unread})`;
+  const isMe=m.from===s.uid;
+  const p=el('div','','chat-msg'+(isMe?' me':''));
+  p.append(el('strong',isMe?'Anda':m.name),m.text);
+  $('msgs').append(p);$('msgs').scrollTop=1e9;
+  if($('chat').hidden&&!isMe)$('cLbl').textContent=`Chat (${++unread})`;
 }
 $('send').onsubmit=run(async e=>{
   e.preventDefault();const text=$('msg').value.trim();if(!text||!S)return;
@@ -305,7 +635,22 @@ $('full').onclick=()=>{const b=$('screen');if(document.fullscreenElement)documen
 $('sound').onclick=()=>{ac.resume();document.querySelectorAll('body>audio').forEach(a=>a.play().catch(()=>{}));$('sound').hidden=true};
 $('leave').onclick=leave;
 $('copy').onclick=run(async()=>{await navigator.clipboard.writeText(location.href);note('Link undangan disalin')});
-function panel(id){const open=$(id).hidden;$('people').hidden=$('chat').hidden=true;$(id).hidden=!open;if(id==='chat'){unread=0;$('bChat').textContent='Chat'}}
-$('bPeople').onclick=()=>panel('people');$('bChat').onclick=()=>panel('chat');
+function panel(id){
+  const open=id&&$(id).hidden;
+  $('people').hidden=$('chat').hidden=true;
+  $('bPeople').classList.remove('active-panel');
+  $('bChat').classList.remove('active-panel');
+  if(open){
+    $(id).hidden=false;
+    $(id==='people'?'bPeople':'bChat').classList.add('active-panel');
+    if(id==='chat'){unread=0;$('cLbl').textContent='Chat'}
+  }
+}
+$('bPeople').onclick=()=>panel('people');
+$('bChat').onclick=()=>panel('chat');
+$('closePeople').onclick=()=>panel(null);
+$('closeChat').onclick=()=>panel(null);
 addEventListener('resize',render);
-</script></body></html>
+</script>
+</body>
+</html>
