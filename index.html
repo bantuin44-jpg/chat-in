@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Chat-IN Meet</title>
+<style>
+:root{--bg:#0f1a1c;--panel:#182629;--line:#2b3d41;--text:#eaf2f1;--dim:#93a8a8;--accent:#2fbf8f;--bad:#e5534b;color-scheme:dark}
+*{box-sizing:border-box;margin:0}
+body{font:15px/1.45 system-ui,sans-serif;background:var(--bg);color:var(--text);height:100dvh;overflow:hidden}
+[hidden]{display:none!important}
+button,input{font:inherit;color:inherit;border:1px solid var(--line);border-radius:10px;padding:10px 14px;background:var(--panel)}
+button{cursor:pointer}button:disabled{opacity:.4;cursor:default}
+button.main{background:var(--accent);border-color:var(--accent);color:#06251b;font-weight:600}
+button.off,button.bad{background:var(--bad);border-color:var(--bad)}
+.card{max-width:360px;margin:8dvh auto;padding:20px;display:grid;gap:10px;max-height:90dvh;overflow:auto}
+#meet{height:100%;display:flex;flex-direction:column}
+header{display:flex;gap:8px;align-items:center;padding:8px 12px}header b{flex:1}
+#body{flex:1;display:flex;min-height:0}
+#stage{flex:1;display:flex;flex-direction:column;gap:8px;padding:8px;min-width:0}
+#screen{flex:1;min-height:0;position:relative;background:#000;border-radius:12px}
+#screen video{width:100%;height:100%;object-fit:contain}
+#screen button{position:absolute;right:8px;top:8px}
+#grid{flex:1;min-height:0;display:grid;gap:8px;grid-auto-rows:1fr;overflow:auto}
+#stage.sharing #grid{flex:0 0 120px;display:flex}#stage.sharing .tile{flex:0 0 170px}
+.tile{position:relative;background:var(--panel);border-radius:12px;overflow:hidden;min-height:110px;display:grid;place-items:center;border:3px solid transparent}
+.tile.speak{border-color:var(--accent)}
+.tile video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.tile.me video{transform:scaleX(-1)}
+.tile i{font:600 36px system-ui;color:var(--dim)}
+.tile span{position:absolute;left:6px;bottom:6px;background:#000a;padding:2px 8px;border-radius:6px;font-size:13px}
+aside{width:320px;border-left:1px solid var(--line);display:flex;flex-direction:column;padding:10px;gap:8px;background:var(--bg)}
+.list{flex:1;overflow:auto;overflow-wrap:anywhere}
+.row{display:flex;gap:6px;align-items:center;padding:4px 0}.row b{flex:1;font-weight:400}.row button{padding:4px 8px;font-size:13px}
+.note{color:var(--dim);font-size:13px}
+#send{display:flex;gap:6px}#send input{flex:1;min-width:0}
+nav{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;padding:8px 8px calc(8px + env(safe-area-inset-bottom))}
+#status{color:#ffd479;text-align:center;min-height:1.4em;font-size:13px}
+@media(max-width:760px){aside{position:fixed;inset:52px 0 0 0;width:auto;z-index:5;bottom:120px}nav button{padding:9px 10px;font-size:13px}}
+</style></head><body>
+<section id="auth" class="card">
+  <h1>Chat-IN Meet</h1>
+  <input id="em" type="email" placeholder="Email" autocomplete="email">
+  <input id="pw" type="password" placeholder="Kata sandi" autocomplete="current-password">
+  <button id="login" class="main">Masuk</button><button id="reg">Daftar akun baru</button>
+</section>
+<section id="lobby" class="card" hidden>
+  <h1>Mulai meeting</h1>
+  <input id="name" placeholder="Nama Anda" maxlength="40">
+  <button id="create" class="main">Buat room</button>
+  <input id="code" placeholder="Kode atau link undangan">
+  <button id="join">Gabung</button><button id="logout">Keluar akun</button>
+</section>
+<main id="meet" hidden>
+  <header><b id="title"></b><button id="copy">Salin link</button></header>
+  <div id="status" role="status"></div>
+  <div id="body">
+    <div id="stage">
+      <div id="screen" hidden><video autoplay playsinline muted></video><button id="full">Perbesar</button></div>
+      <div id="grid"></div>
+    </div>
+    <aside id="people" hidden><label id="allowBox"><input type="checkbox" id="allow"> Peserta boleh berbagi layar</label><div class="list" id="plist"></div></aside>
+    <aside id="chat" hidden><div class="list" id="msgs" aria-live="polite"></div><form id="send"><input id="msg" placeholder="Pesan untuk semua" maxlength="1000"><button class="main">Kirim</button></form></aside>
+  </div>
+  <nav>
+    <button id="mic">Mikrofon</button><button id="cam">Kamera</button><button id="share">Bagikan layar</button>
+    <button id="view" hidden>Lihat video</button><button id="sound" hidden class="main">Aktifkan suara</button>
+    <button id="bPeople">Peserta</button><button id="bChat">Chat</button><button id="leave" class="bad">Tinggalkan</button>
+  </nav>
+</main>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/livekit-client@2.15.7/dist/livekit-client.umd.min.js"></script>
+<script>
+firebase.initializeApp({apiKey:"AIzaSyDYx-dundQ8xjWpZmkMxk-xazTBlZDZnBs",authDomain:"in-chat-9d734.firebaseapp.com",projectId:"in-chat-9d734",appId:"1:1009547141354:web:18af1f674a405f21d1b793"});
+const auth=firebase.auth(), LK=LivekitClient, E=LK.RoomEvent, SRC=LK.Track.Source;
+const $=id=>document.getElementById(id);
+const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e};
+let room, code='', showVideo=false, leaving=true, unread=0;
+const show=id=>['auth','lobby','meet'].forEach(s=>$(s).hidden=s!==id);
+const status=t=>$('status').textContent=t||'';
+const fail=e=>alert(e.name==='NotAllowedError'?'Izin ditolak. Aktifkan izin di pengaturan browser.':e.message);
+const run=fn=>async()=>{try{await fn()}catch(e){fail(e)}};
+
+async function api(path,body={}){
+  const r=await fetch('/api/'+path,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+await auth.currentUser.getIdToken()},body:JSON.stringify(body)});
+  const d=await r.json(); if(!r.ok) throw Object.assign(new Error(d.error),{status:r.status}); return d;
+}
+$('login').onclick=run(()=>auth.signInWithEmailAndPassword($('em').value.trim(),$('pw').value));
+$('reg').onclick=run(()=>auth.createUserWithEmailAndPassword($('em').value.trim(),$('pw').value));
+$('logout').onclick=()=>auth.signOut();
+auth.onAuthStateChanged(u=>{
+  if(!u){leave();return show('auth')}
+  $('name').value=u.displayName||u.email.split('@')[0];
+  $('code').value=new URLSearchParams(location.search).get('room')||'';
+  show('lobby');
+});
+$('create').onclick=run(async()=>enter((await api('create')).code));
+$('join').onclick=run(()=>enter($('code').value.trim().split('room=').pop()));
+
+async function connect(){
+  const d=await api('join',{code,name:$('name').value.trim()});
+  const r=room=new LK.Room({adaptiveStream:true,dynacast:true});
+  [E.ParticipantPermissionsChanged,E.TrackSubscribed,E.TrackUnsubscribed,E.TrackMuted,E.TrackUnmuted,E.LocalTrackPublished,E.LocalTrackUnpublished,E.ActiveSpeakersChanged,E.RoomMetadataChanged].forEach(ev=>r.on(ev,render));
+  r.on(E.TrackSubscribed,t=>{if(t.kind==='audio')document.body.append(t.attach())})
+   .on(E.TrackUnsubscribed,t=>{if(t.kind==='audio')t.detach().forEach(a=>a.remove())})
+   .on(E.TrackPublished,p=>{if(p.source===SRC.ScreenShare)showVideo=false})
+   .on(E.ParticipantConnected,p=>{note(p.name+' bergabung');render()})
+   .on(E.ParticipantDisconnected,p=>{note(p.name+' keluar');render()})
+   .on(E.Reconnecting,()=>status('Koneksi terputus, menyambung ulang…'))
+   .on(E.Reconnected,()=>status())
+   .on(E.AudioPlaybackStatusChanged,()=>$('sound').hidden=r.canPlaybackAudio)
+   .on(E.DataReceived,(data,p)=>{if(p)addMsg(p.name,new TextDecoder().decode(data))})
+   .on(E.Disconnected,why=>{
+     if(leaving||r!==room)return;
+     if(why===LK.DisconnectReason.PARTICIPANT_REMOVED){leave();alert('Anda dikeluarkan oleh host.')}
+     else if(why===LK.DisconnectReason.DUPLICATE_IDENTITY){leave();alert('Akun ini bergabung dari perangkat lain.')}
+     else retry(1);
+   });
+  await r.connect(d.url,d.token);
+  render();
+}
+async function retry(n){
+  status('Menyambung ulang, percobaan '+n+'…');
+  await new Promise(s=>setTimeout(s,Math.min(n*2000,10000)));
+  if(leaving)return;
+  try{await connect();status()}
+  catch(e){if(n<8&&![403,404].includes(e.status))retry(n+1);else{leave();fail(e)}}
+}
+async function enter(c){
+  if(!c)throw new Error('Isi kode room');
+  code=c;leaving=false;$('msgs').replaceChildren();$('grid').replaceChildren();
+  try{await connect()}catch(e){leaving=true;throw e}
+  history.replaceState(null,'','?room='+code);$('title').textContent='Room '+code;show('meet');status();
+  room.startAudio();
+  await run(()=>room.localParticipant.setMicrophoneEnabled(true))();
+  await run(()=>room.localParticipant.setCameraEnabled(true))();
+}
+function leave(){
+  if(leaving)return;leaving=true;room?.disconnect();
+  document.querySelectorAll('body>audio').forEach(a=>a.remove());
+  history.replaceState(null,'',location.pathname);show('lobby');
+}
+
+function meta(){try{return JSON.parse(room.metadata)}catch{return{}}}
+function render(){
+  if(!room?.localParticipant)return;
+  const me=room.localParticipant, all=[me,...room.remoteParticipants.values()], host=meta().host===me.identity;
+  const ids=new Set(all.map(p=>p.identity));
+  [...$('grid').children].forEach(t=>{if(!ids.has(t.dataset.id))t.remove()});
+  let shared;
+  for(const p of all){
+    let t=[...$('grid').children].find(x=>x.dataset.id===p.identity);
+    if(!t){t=el('div','','tile'+(p===me?' me':''));t.dataset.id=p.identity;const v=el('video');v.autoplay=v.playsInline=v.muted=true;t.append(el('i'),v,el('span'));$('grid').append(t)}
+    const [i,v,label]=t.children, cam=p.getTrackPublication(SRC.Camera), mic=p.getTrackPublication(SRC.Microphone);
+    const on=cam?.track&&!cam.isMuted;
+    if(on&&t.track!==cam.track){cam.track.attach(v);t.track=cam.track}
+    v.hidden=!on;i.textContent=(p.name||'?')[0].toUpperCase();
+    label.textContent=p.name+(p===me?' (Anda)':'')+(meta().host===p.identity?', host':'')+(!mic||mic.isMuted?' 🔇':'');
+    t.classList.toggle('speak',p.isSpeaking);
+    const s=p.getTrackPublication(SRC.ScreenShare);if(s?.track)shared=s.track;
+  }
+  const big=shared&&!showVideo, sv=$('screen').querySelector('video');
+  if(big&&sv.track!==shared){shared.attach(sv);sv.track=shared}
+  if(!shared)sv.track=null;
+  $('screen').hidden=!big;$('stage').classList.toggle('sharing',!!big);
+  $('grid').style.gridTemplateColumns=`repeat(${Math.min(Math.ceil(Math.sqrt(all.length)),innerWidth<760?2:5)},1fr)`;
+  $('view').hidden=!shared;$('view').textContent=big?'Lihat video':'Lihat layar';
+  $('mic').classList.toggle('off',!me.isMicrophoneEnabled);$('mic').textContent=me.isMicrophoneEnabled?'Matikan mik':'Nyalakan mik';
+  $('cam').classList.toggle('off',!me.isCameraEnabled);$('cam').textContent=me.isCameraEnabled?'Matikan kamera':'Nyalakan kamera';
+  const can=!!navigator.mediaDevices?.getDisplayMedia&&(host||meta().share);
+  $('share').disabled=!can;$('share').textContent=me.isScreenShareEnabled?'Berhenti berbagi':'Bagikan layar';
+  $('allowBox').hidden=!host;$('allow').checked=!!meta().share;
+  $('bPeople').textContent=`Peserta (${all.length})`;
+  $('plist').replaceChildren(...all.map(p=>{
+    const row=el('div','','row');row.append(el('b',p.name));
+    if(host&&p!==me){
+      const mic=p.getTrackPublication(SRC.Microphone);
+      const m=el('button','Bisukan');m.disabled=!mic||mic.isMuted;m.onclick=run(()=>hostDo({action:'mute',identity:p.identity,sid:mic.trackSid}));
+      const k=el('button','Keluarkan','bad');k.onclick=run(()=>hostDo({action:'kick',identity:p.identity}));
+      row.append(m,k);
+    }
+    return row;
+  }));
+}
+const hostDo=b=>api('host',{code,...b});
+
+function note(t){$('msgs').append(el('p',t,'note'));status(t);setTimeout(()=>status(),3000)}
+function addMsg(who,text){
+  const p=el('p');p.append(el('strong',who+': '),text);$('msgs').append(p);$('msgs').scrollTop=1e9;
+  if($('chat').hidden)$('bChat').textContent=`Chat (${++unread})`;
+}
+$('send').onsubmit=async e=>{
+  e.preventDefault();const t=$('msg').value.trim();if(!t)return;
+  try{await room.localParticipant.publishData(new TextEncoder().encode(t),{reliable:true});addMsg('Anda',t);$('msg').value=''}catch(x){fail(x)}
+};
+$('mic').onclick=run(async()=>{const p=room.localParticipant;await p.setMicrophoneEnabled(!p.isMicrophoneEnabled);render()});
+$('cam').onclick=run(async()=>{const p=room.localParticipant;await p.setCameraEnabled(!p.isCameraEnabled);render()});
+$('share').onclick=run(async()=>{const p=room.localParticipant;await p.setScreenShareEnabled(!p.isScreenShareEnabled,{audio:true});showVideo=false;render()});
+$('allow').onchange=run(()=>hostDo({action:'share',allow:$('allow').checked}));
+$('view').onclick=()=>{showVideo=!showVideo;render()};
+$('full').onclick=()=>{const v=$('screen').querySelector('video');document.fullscreenElement?document.exitFullscreen():$('screen').requestFullscreen?$('screen').requestFullscreen():v.webkitEnterFullscreen()};
+$('sound').onclick=()=>room.startAudio();
+$('leave').onclick=leave;
+$('copy').onclick=run(async()=>{await navigator.clipboard.writeText(location.href);note('Link undangan disalin')});
+function panel(id){const open=$(id).hidden;$('people').hidden=$('chat').hidden=true;$(id).hidden=!open;if(id==='chat'){unread=0;$('bChat').textContent='Chat'}}
+$('bPeople').onclick=()=>panel('people');$('bChat').onclick=()=>panel('chat');
+addEventListener('resize',render);
+</script></body></html>
