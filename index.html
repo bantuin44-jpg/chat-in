@@ -32,17 +32,17 @@ body{
   -webkit-font-smoothing:antialiased;
 }
 [hidden]{display:none!important}
-button,input{
+button,input,select{
   font:inherit;
   color:inherit;
   border:1px solid var(--line);
   border-radius:12px;
-  padding:11px 14px;
+  padding:10px 14px;
   background:var(--panel-2);
   outline:none;
   transition:all .18s ease;
 }
-input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(47,191,143,.18)}
+input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(47,191,143,.18)}
 input::placeholder{color:#678080}
 button{cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:7px;font-weight:500}
 button:hover:not(:disabled){filter:brightness(1.1);transform:translateY(-1px)}
@@ -54,6 +54,36 @@ button.off,button.bad{background:var(--bad);border-color:var(--bad);color:#fff}
 button.off:hover:not(:disabled),button.bad:hover:not(:disabled){background:var(--bad-hover);border-color:var(--bad-hover)}
 button.ghost{background:transparent;border-color:var(--line)}
 button.ghost:hover:not(:disabled){background:rgba(255,255,255,.06)}
+button.warn{background:rgba(255,212,121,.16);border-color:rgba(255,212,121,.5);color:var(--warn)}
+
+/* Toast Notification */
+#toasts{
+  position:fixed;
+  top:64px;
+  left:50%;
+  transform:translateX(-50%);
+  z-index:100;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:8px;
+  pointer-events:none;
+  width:max-content;
+  max-width:92vw;
+}
+.toast{
+  background:rgba(19,31,34,.95);
+  backdrop-filter:blur(12px);
+  border:1px solid var(--line);
+  border-left:3px solid var(--accent);
+  color:var(--text);
+  padding:9px 16px;
+  border-radius:12px;
+  font-size:13.5px;
+  box-shadow:0 12px 32px rgba(0,0,0,.45);
+  animation:toastIn .22s ease;
+}
+@keyframes toastIn{from{opacity:0;transform:translateY(-10px)}to{opacity:1;transform:translateY(0)}}
 
 /* Auth & Lobby Card */
 .auth-wrap{
@@ -78,10 +108,11 @@ button.ghost:hover:not(:disabled){background:rgba(255,255,255,.06)}
 }
 .brand{display:flex;align-items:center;gap:12px;margin-bottom:4px}
 .brand-icon{
-  width:42px;height:42px;border-radius:12px;
+  width:44px;height:44px;border-radius:13px;
   background:linear-gradient(135deg,#2fbf8f,#147a59);
   display:grid;place-items:center;color:#042016;
   box-shadow:0 6px 20px rgba(47,191,143,.28);
+  flex-shrink:0;
 }
 .brand h1{font-size:22px;letter-spacing:-.02em;line-height:1.15}
 .brand p{font-size:13px;color:var(--dim)}
@@ -105,15 +136,15 @@ button.ghost:hover:not(:disabled){background:rgba(255,255,255,.06)}
 /* Meeting Room */
 #meet{height:100dvh;display:flex;flex-direction:column;background:#0a1012}
 header{
-  display:flex;gap:10px;align-items:center;
-  padding:10px 16px;
+  display:flex;gap:8px;align-items:center;
+  padding:10px 14px;
   border-bottom:1px solid var(--line);
-  background:rgba(15,25,28,.9);
+  background:rgba(15,25,28,.92);
   backdrop-filter:blur(10px);
   z-index:10;
 }
 .room-badge{
-  display:flex;align-items:center;gap:8px;
+  display:flex;align-items:center;gap:7px;
   background:var(--panel-2);
   border:1px solid var(--line);
   padding:5px 12px;
@@ -122,24 +153,55 @@ header{
 }
 .room-badge .dot{width:8px;height:8px;border-radius:50%;background:var(--accent);box-shadow:0 0 8px var(--accent)}
 .room-badge b{letter-spacing:.12em;font-variant-numeric:tabular-nums;font-size:14px}
+.timer{
+  font-variant-numeric:tabular-nums;
+  font-size:13px;
+  font-weight:600;
+  color:var(--dim);
+  background:var(--panel-2);
+  border:1px solid var(--line);
+  padding:5px 10px;
+  border-radius:999px;
+}
 header .spacer{flex:1}
-header button{padding:7px 12px;font-size:13px;border-radius:10px}
+header button{padding:6px 12px;font-size:13px;border-radius:10px}
 
 #status{
   color:var(--warn);
   text-align:center;
   font-size:13px;
   padding:0 12px;
-  line-height:1.8;
+  line-height:1.9;
   background:rgba(255,212,121,.08);
 }
 #status:empty{display:none}
 
 #body{flex:1;display:flex;min-height:0;position:relative}
 #stage{flex:1;display:flex;flex-direction:column;gap:10px;padding:12px;min-width:0}
-#screen{flex:1;min-height:0;position:relative;background:#000;border-radius:16px;overflow:hidden;border:1px solid var(--line)}
+#screen{
+  flex:1;min-height:0;position:relative;
+  background:#000;border-radius:16px;
+  overflow:hidden;border:1px solid var(--line);
+  display:grid;place-items:center;
+}
 #screen video{width:100%;height:100%;object-fit:contain}
-#screen button{position:absolute;right:12px;top:12px;padding:7px 12px;font-size:13px;background:rgba(0,0,0,.65);backdrop-filter:blur(6px)}
+#screen.me-pin video{transform:scaleX(-1)}
+.screen-actions{
+  position:absolute;right:12px;top:12px;
+  display:flex;gap:8px;
+}
+.screen-actions button{
+  padding:7px 12px;font-size:13px;
+  background:rgba(0,0,0,.68);
+  backdrop-filter:blur(6px);
+  border-color:rgba(255,255,255,.2);
+}
+#pinLabel{
+  position:absolute;left:12px;bottom:12px;
+  background:rgba(0,0,0,.68);
+  backdrop-filter:blur(6px);
+  padding:5px 12px;border-radius:8px;font-size:13px;
+}
 
 #grid{
   flex:1;min-height:0;
@@ -147,7 +209,7 @@ header button{padding:7px 12px;font-size:13px;border-radius:10px}
   grid-auto-rows:1fr;
   overflow:auto;
 }
-#stage.sharing #grid{flex:0 0 128px;display:flex;overflow-x:auto;overflow-y:hidden}
+#stage.sharing #grid{flex:0 0 126px;display:flex;overflow-x:auto;overflow-y:hidden}
 #stage.sharing .tile{flex:0 0 190px;min-height:100%}
 
 .tile{
@@ -159,24 +221,51 @@ header button{padding:7px 12px;font-size:13px;border-radius:10px}
   display:grid;
   place-items:center;
   border:2px solid var(--line);
-  transition:border-color .2s,box-shadow .2s;
+  transition:border-color .2s,box-shadow .2s,transform .15s;
+  cursor:pointer;
 }
-.tile.speak{border-color:var(--accent);box-shadow:0 0 0 3px rgba(47,191,143,.22)}
+.tile:hover{border-color:#35565d}
+.tile.speak{border-color:var(--accent);box-shadow:0 0 0 3px rgba(47,191,143,.24)}
+.tile.pinned{border-color:var(--warn)}
 .tile video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .tile.me video{transform:scaleX(-1)}
 .tile i{
   font:700 30px system-ui;
   color:#e4f5ef;
-  width:72px;height:72px;
+  width:78px;height:78px;
   border-radius:50%;
   background:linear-gradient(135deg,#254248,#192f34);
-  border:2px solid #305259;
+  border:2px solid #355860;
   display:grid;place-items:center;
   font-style:normal;
+  box-shadow:0 8px 24px rgba(0,0,0,.35);
 }
-.tile span{
+.tile .hand-badge{
+  position:absolute;top:10px;right:10px;
+  background:rgba(255,212,121,.95);
+  color:#2b1f00;
+  font-size:16px;
+  width:32px;height:32px;
+  border-radius:50%;
+  display:grid;place-items:center;
+  box-shadow:0 4px 14px rgba(0,0,0,.4);
+  animation:wave 1s ease-in-out infinite alternate;
+}
+@keyframes wave{from{transform:rotate(-8deg)}to{transform:rotate(12deg)}}
+.tile .pin-hint{
+  position:absolute;top:10px;left:10px;
+  background:rgba(0,0,0,.55);
+  color:var(--text);
+  font-size:11px;
+  padding:3px 8px;
+  border-radius:6px;
+  opacity:0;
+  transition:opacity .18s;
+}
+.tile:hover .pin-hint{opacity:1}
+.tile span.name-tag{
   position:absolute;left:10px;bottom:10px;
-  background:rgba(0,0,0,.62);
+  background:rgba(0,0,0,.64);
   backdrop-filter:blur(6px);
   padding:4px 10px;
   border-radius:8px;
@@ -186,7 +275,7 @@ header button{padding:7px 12px;font-size:13px;border-radius:10px}
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
 }
 
-/* Side Panel (People & Chat) */
+/* Side Panels (People, Chat, Devices) */
 aside{
   width:320px;
   border-left:1px solid var(--line);
@@ -202,7 +291,7 @@ aside{
   font-size:14px;
 }
 .aside-head button{padding:4px 9px;font-size:12px;border-radius:8px}
-.aside-body{flex:1;display:flex;flex-direction:column;padding:12px;gap:10px;min-height:0}
+.aside-body{flex:1;display:flex;flex-direction:column;padding:12px;gap:10px;min-height:0;overflow:auto}
 .switch-row{
   display:flex;align-items:center;gap:8px;
   background:var(--panel-2);
@@ -219,7 +308,7 @@ aside{
   background:var(--panel-2);
   border-radius:10px;
 }
-.row b{flex:1;font-weight:500;font-size:13.5px}
+.row b{flex:1;font-weight:500;font-size:13.5px;display:flex;align-items:center;gap:6px}
 .row button{padding:5px 9px;font-size:12px;border-radius:8px}
 .chat-msg{
   background:var(--panel-2);
@@ -235,20 +324,31 @@ aside{
 #send input{flex:1;min-width:0;padding:9px 12px;font-size:14px}
 #send button{padding:9px 14px}
 
-/* Bottom Floating Controls */
+.shortcut-hint{
+  font-size:12px;color:var(--dim);
+  background:var(--panel-2);
+  padding:10px 12px;border-radius:10px;
+  display:grid;gap:4px;
+}
+.shortcut-hint kbd{
+  background:#0f191c;border:1px solid var(--line);
+  padding:1px 6px;border-radius:5px;font-size:11.5px;font-family:inherit;font-weight:600;color:var(--text);
+}
+
+/* Bottom Controls */
 nav{
-  display:flex;gap:8px;
+  display:flex;gap:7px;
   justify-content:center;
   align-items:center;
   flex-wrap:wrap;
   padding:10px 12px calc(12px + env(safe-area-inset-bottom));
-  background:rgba(13,21,24,.94);
+  background:rgba(13,21,24,.95);
   border-top:1px solid var(--line);
 }
 nav button{
-  padding:10px 14px;
+  padding:10px 13px;
   border-radius:14px;
-  font-size:13.5px;
+  font-size:13px;
 }
 nav button svg{width:17px;height:17px;flex-shrink:0}
 nav button.active-panel{border-color:var(--accent);color:var(--accent);background:rgba(47,191,143,.12)}
@@ -262,14 +362,17 @@ nav button.active-panel{border-color:var(--accent);color:var(--accent);backgroun
     border-radius:16px;
     box-shadow:0 20px 50px rgba(0,0,0,.6);
   }
-  nav{gap:6px;padding:8px 8px calc(10px + env(safe-area-inset-bottom))}
-  nav button{padding:9px 11px;font-size:12.5px}
+  nav{gap:5px;padding:8px 8px calc(10px + env(safe-area-inset-bottom))}
+  nav button{padding:9px 10px;font-size:12.5px}
   nav button span.lbl{display:none}
   nav button#leave span.lbl{display:inline}
+  .room-badge span.txt{display:none}
 }
 </style>
 </head>
 <body>
+
+<div id="toasts" aria-live="polite"></div>
 
 <div id="auth" class="auth-wrap">
   <section class="card">
@@ -324,23 +427,34 @@ nav button.active-panel{border-color:var(--accent);color:var(--accent);backgroun
 
 <main id="meet" hidden>
   <header>
-    <div class="room-badge"><span class="dot"></span><span>Kode:</span><b id="title">------</b></div>
+    <div class="room-badge"><span class="dot"></span><span class="txt">Kode:</span><b id="title">------</b></div>
+    <div class="timer" id="timer">00:00</div>
     <div class="spacer"></div>
     <button id="copy" class="ghost">Salin Link</button>
   </header>
   <div id="status" role="status"></div>
   <div id="body">
     <div id="stage">
-      <div id="screen" hidden><video autoplay playsinline muted></video><button id="full">Perbesar</button></div>
+      <div id="screen" hidden>
+        <video autoplay playsinline muted></video>
+        <div id="pinLabel" hidden></div>
+        <div class="screen-actions">
+          <button id="unpin" hidden>Lepas sematan</button>
+          <button id="full">Perbesar</button>
+        </div>
+      </div>
       <div id="grid"></div>
     </div>
+
     <aside id="people" hidden>
       <div class="aside-head"><span>Peserta</span><button id="closePeople" class="ghost">Tutup</button></div>
       <div class="aside-body">
         <label id="allowBox" class="switch-row"><input type="checkbox" id="allow"> Peserta boleh berbagi layar</label>
+        <button id="muteAll" class="bad" hidden>Bisukan Semua Peserta</button>
         <div class="list" id="plist"></div>
       </div>
     </aside>
+
     <aside id="chat" hidden>
       <div class="aside-head"><span>Chat</span><button id="closeChat" class="ghost">Tutup</button></div>
       <div class="aside-body">
@@ -348,15 +462,41 @@ nav button.active-panel{border-color:var(--accent);color:var(--accent);backgroun
         <form id="send"><input id="msg" placeholder="Tulis pesan…" maxlength="1000"><button class="main">Kirim</button></form>
       </div>
     </aside>
+
+    <aside id="devices" hidden>
+      <div class="aside-head"><span>Pengaturan Perangkat</span><button id="closeDevices" class="ghost">Tutup</button></div>
+      <div class="aside-body">
+        <div class="field">
+          <label for="micSel">Mikrofon</label>
+          <select id="micSel"></select>
+        </div>
+        <div class="field">
+          <label for="camSel">Kamera (hingga 720p)</label>
+          <select id="camSel"></select>
+        </div>
+        <button id="refreshDev" class="ghost">Muat ulang daftar perangkat</button>
+        <div class="shortcut-hint">
+          <b>Pintasan Keyboard:</b>
+          <span><kbd>M</kbd> Nyalakan / matikan mikrofon</span>
+          <span><kbd>V</kbd> Nyalakan / matikan kamera</span>
+          <span><kbd>H</kbd> Angkat / turunkan tangan</span>
+        </div>
+      </div>
+    </aside>
   </div>
+
   <nav>
-    <button id="mic" title="Mikrofon">
+    <button id="mic" title="Mikrofon (M)">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
       <span class="lbl" id="micLbl">Mikrofon</span>
     </button>
-    <button id="cam" title="Kamera">
+    <button id="cam" title="Kamera (V)">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>
       <span class="lbl" id="camLbl">Kamera</span>
+    </button>
+    <button id="hand" title="Angkat tangan (H)">
+      <span style="font-size:15px;line-height:1">✋</span>
+      <span class="lbl" id="handLbl">Angkat</span>
     </button>
     <button id="share" title="Bagikan layar">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
@@ -364,6 +504,10 @@ nav button.active-panel{border-color:var(--accent);color:var(--accent);backgroun
     </button>
     <button id="view" hidden>Lihat video</button>
     <button id="sound" hidden class="main">Aktifkan suara</button>
+    <button id="bDevices" title="Pilih perangkat">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      <span class="lbl">Perangkat</span>
+    </button>
     <button id="bPeople" title="Peserta">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
       <span class="lbl" id="pLbl">Peserta</span>
@@ -388,15 +532,28 @@ const ICE=[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:
 const auth=firebase.auth(), db=firebase.database();
 const $=id=>document.getElementById(id);
 const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e};
-// Generator kode room 6 angka
 const rid6=()=>{const n=new Uint32Array(1);crypto.getRandomValues(n);return String(n[0]%1000000).padStart(6,'0')};
-// Generator ID sinyal internal tetap unik
 const rid=()=>Array.from(crypto.getRandomValues(new Uint8Array(6)),b=>b.toString(16).padStart(2,'0')).join('');
-let S=null, unread=0, ac;
+let S=null, unread=0, ac, micId='', camId='';
 const show=id=>['auth','lobby','meet'].forEach(x=>$(x).hidden=x!==id);
 const status=t=>$('status').textContent=t||'';
 const msg=e=>({NotAllowedError:'Izin ditolak. Aktifkan di pengaturan browser.',PERMISSION_DENIED:'Akses ditolak. Pastikan Database Rules "meet" sudah dipublikasikan.','auth/invalid-credential':'Email atau kata sandi salah.','auth/email-already-in-use':'Email sudah terdaftar, silakan masuk.','auth/weak-password':'Kata sandi minimal 6 karakter.'}[e.code]||({NotAllowedError:'Izin ditolak. Aktifkan di pengaturan browser.'}[e.name])||(/permission_denied/i.test(e.message)?'Akses ditolak. Pastikan Database Rules "meet" sudah dipublikasikan.':e.message));
-const run=fn=>async ev=>{try{await fn(ev)}catch(e){console.warn(e);alert(msg(e))}};
+const run=fn=>async ev=>{try{await fn(ev)}catch(e){console.warn(e);toast(msg(e))}};
+
+function toast(t){
+  const box=el('div',t,'toast');
+  $('toasts').append(box);
+  setTimeout(()=>{box.style.opacity='0';box.style.transition='opacity .25s';setTimeout(()=>box.remove(),260)},3200);
+}
+
+const audioConstraint=(id)=>({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,...(id?{deviceId:{exact:id}}:{})}});
+const videoConstraint=(id)=>({video:{width:{ideal:1280},height:{ideal:720},...(id?{deviceId:{exact:id}}:{})}});
+
+function fmtDur(sec){
+  const h=Math.floor(sec/3600), m=Math.floor((sec%3600)/60), s=sec%60;
+  const p=n=>String(n).padStart(2,'0');
+  return h>0?`${p(h)}:${p(m)}:${p(s)}`:`${p(m)}:${p(s)}`;
+}
 
 $('login').onclick=run(async()=>{
   const {user}=await auth.signInWithEmailAndPassword($('em').value.trim(),$('pw').value);
@@ -443,13 +600,14 @@ async function join(code){
   const host=(await ref.child('host').get()).val();
   if(!host)throw new Error('Room dengan kode '+code+' tidak ditemukan.');
   if((await ref.child('banned/'+uid).get()).exists())throw new Error('Anda telah dikeluarkan dari room ini.');
-  const s=S={code,ref,uid,host,share:true,peers:{},pcs:{},tracks:[null,null,null,null],subs:[],showVideo:false,queue:Promise.resolve(),me:{name:$('name').value.trim().slice(0,40)||'Peserta',mic:false,cam:false,scr:false}};
-  $('grid').replaceChildren();$('msgs').replaceChildren();$('title').textContent=code;
-  history.replaceState(null,'','?room='+code);show('meet');status('Menyiapkan kamera dan mikrofon…');
-  for(const [i,c] of [[0,{audio:{echoCancellation:true,noiseSuppression:true}}],[1,{video:{width:{ideal:640},height:{ideal:360}}}]]){
+  const s=S={code,ref,uid,host,share:true,peers:{},pcs:{},tracks:[null,null,null,null],subs:[],showVideo:false,pinId:null,startedAt:Date.now(),queue:Promise.resolve(),me:{name:$('name').value.trim().slice(0,40)||'Peserta',mic:false,cam:false,scr:false,hand:false}};
+  $('grid').replaceChildren();$('msgs').replaceChildren();$('title').textContent=code;$('timer').textContent='00:00';
+  history.replaceState(null,'','?room='+code);show('meet');status('Menyiapkan kamera (720p) dan mikrofon…');
+  for(const [i,c] of [[0,audioConstraint(micId)],[1,videoConstraint(camId)]]){
     try{const t=(await navigator.mediaDevices.getUserMedia(c)).getTracks()[0];if(S!==s)return t.stop();s.tracks[i]=t;s.me[i?'cam':'mic']=true}
     catch(e){note((i?'Kamera':'Mikrofon')+' tidak tersedia')}
   }
+  await loadDevices();
   try{await start(s);status()}catch(e){leave();throw e}
 }
 function on(s,ref,ev,fn){ref.on(ev,fn,e=>console.warn(e.message));s.subs.push(()=>ref.off(ev,fn))}
@@ -465,8 +623,9 @@ async function start(s){
   });
   const upsert=snap=>{
     const id=snap.key,p=snap.val();if(id===s.uid||!p.t)return;
-    const fresh=!s.peers[id];s.peers[id]=p;
-    if(fresh)note(p.name+' bergabung');
+    const prev=s.peers[id];s.peers[id]=p;
+    if(!prev)note(p.name+' bergabung');
+    else if(p.hand&&!prev.hand)note('✋ '+p.name+' mengangkat tangan');
     const later=s.me.t>p.t||(s.me.t===p.t&&s.uid>id);
     if(later&&!s.pcs[id])offer(s,id).catch(e=>console.warn(e.message));
     render();
@@ -475,6 +634,7 @@ async function start(s){
   on(s,s.ref.child('peers'),'child_changed',upsert);
   on(s,s.ref.child('peers'),'child_removed',snap=>{
     if(snap.key===s.uid)return;
+    if(s.pinId===snap.key)s.pinId=null;
     note((s.peers[snap.key]?.name||'Peserta')+' keluar');delete s.peers[snap.key];drop(s,snap.key);render();
   });
   on(s,s.ref.child('share'),'value',x=>{s.share=x.val()!==false;if(!s.share&&s.uid!==s.host&&s.me.scr)stopShare();render()});
@@ -487,7 +647,9 @@ async function start(s){
     if(was)return;was=true;
     try{await mine.onDisconnect().remove();await mine.set({...s.me,t:firebase.database.ServerValue.TIMESTAMP});s.me.t=(await mine.get()).val().t;for(const id of Object.keys(s.peers))await offer(s,id);status()}catch(e){console.warn(e.message)}
   });
-  s.timer=setInterval(speaking,300);render();
+  s.timer=setInterval(speaking,300);
+  s.durTimer=setInterval(()=>{$('timer').textContent=fmtDur(Math.floor((Date.now()-s.startedAt)/1000))},1000);
+  render();
 }
 
 const send=(s,to,c,d)=>S===s&&s.ref.child('signals/'+to).push({from:s.uid,c,d:JSON.stringify(d)}).catch(e=>console.warn(e.message));
@@ -539,21 +701,57 @@ function drop(s,id){
 }
 function leave(){
   const s=S;if(!s)return;S=null;
-  s.subs.forEach(f=>f());clearInterval(s.timer);
+  s.subs.forEach(f=>f());clearInterval(s.timer);clearInterval(s.durTimer);
   s.tracks.forEach(t=>t?.stop());Object.keys(s.pcs).forEach(id=>drop(s,id));
   const mine=s.ref.child('peers/'+s.uid);mine.onDisconnect().cancel();mine.remove().catch(()=>{});
   history.replaceState(null,'',location.pathname);status();show('lobby');
 }
 
+async function loadDevices(){
+  if(!navigator.mediaDevices?.enumerateDevices)return;
+  const devs=await navigator.mediaDevices.enumerateDevices();
+  const fill=(sel,kind,cur)=>{
+    const list=devs.filter(d=>d.kind===kind);
+    sel.replaceChildren(...list.map((d,i)=>{
+      const o=el('option',d.label||`${kind==='audioinput'?'Mikrofon':'Kamera'} ${i+1}`);
+      o.value=d.deviceId;
+      if(d.deviceId===cur)o.selected=true;
+      return o;
+    }));
+  };
+  fill($('micSel'),'audioinput',micId);
+  fill($('camSel'),'videoinput',camId);
+}
+async function switchDevice(i,devId){
+  const s=S;if(!s)return;
+  if(i===0)micId=devId;else camId=devId;
+  if(!s.me[i?'cam':'mic']){toast('Perangkat disimpan, akan dipakai saat dinyalakan');return}
+  const t=(await navigator.mediaDevices.getUserMedia(i?videoConstraint(devId):audioConstraint(devId))).getTracks()[0];
+  if(S!==s)return t.stop();
+  s.tracks[i]?.stop();
+  await setTrack(s,i,t);
+  toast(i?'Kamera diganti':'Mikrofon diganti');
+  render();
+}
+$('micSel').onchange=run(()=>switchDevice(0,$('micSel').value));
+$('camSel').onchange=run(()=>switchDevice(1,$('camSel').value));
+$('refreshDev').onclick=run(async()=>{await loadDevices();toast('Daftar perangkat diperbarui')});
+
 async function setTrack(s,i,t){
   s.tracks[i]=t;
   await Promise.all(Object.values(s.pcs).map(x=>x.pc.getTransceivers()[i]?.sender.replaceTrack(t)));
 }
-const publish=s=>{render();return s.ref.child('peers/'+s.uid).update({mic:s.me.mic,cam:s.me.cam,scr:s.me.scr})};
+const publish=s=>{render();return s.ref.child('peers/'+s.uid).update({mic:s.me.mic,cam:s.me.cam,scr:s.me.scr,hand:!!s.me.hand})};
 async function toggle(i){
-  const s=S,k=i?'cam':'mic';
+  const s=S;if(!s)return;const k=i?'cam':'mic';
   if(s.me[k]){s.tracks[i]?.stop();await setTrack(s,i,null);s.me[k]=false}
-  else{const t=(await navigator.mediaDevices.getUserMedia(i?{video:true}:{audio:true})).getTracks()[0];if(S!==s)return t.stop();await setTrack(s,i,t);s.me[k]=true}
+  else{const t=(await navigator.mediaDevices.getUserMedia(i?videoConstraint(camId):audioConstraint(micId))).getTracks()[0];if(S!==s)return t.stop();await setTrack(s,i,t);s.me[k]=true}
+  await publish(s);
+}
+async function toggleHand(){
+  const s=S;if(!s)return;
+  s.me.hand=!s.me.hand;
+  toast(s.me.hand?'✋ Anda mengangkat tangan':'Tangan diturunkan');
   await publish(s);
 }
 async function stopShare(){
@@ -562,13 +760,14 @@ async function stopShare(){
 }
 $('mic').onclick=run(()=>toggle(0));
 $('cam').onclick=run(()=>toggle(1));
+$('hand').onclick=run(toggleHand);
 $('share').onclick=run(async()=>{
   const s=S;if(s.me.scr)return stopShare();
   const m=await navigator.mediaDevices.getDisplayMedia({video:true,audio:true});
   if(S!==s)return m.getTracks().forEach(t=>t.stop());
   const v=m.getVideoTracks()[0];v.onended=()=>{if(S===s)stopShare()};
   await setTrack(s,2,v);await setTrack(s,3,m.getAudioTracks()[0]||null);
-  s.me.scr=true;s.showVideo=false;await publish(s);
+  s.me.scr=true;s.showVideo=false;s.pinId=null;await publish(s);
 });
 
 function speaking(){
@@ -588,27 +787,52 @@ function render(){
   let shared=null;
   for(const [id,p] of all){
     let t=[...$('grid').children].find(n=>n.dataset.id===id);
-    if(!t){t=el('div','','tile'+(id===s.uid?' me':''));t.dataset.id=id;const v=el('video');v.autoplay=v.playsInline=v.muted=true;t.append(el('i'),v,el('span'));$('grid').append(t)}
-    const [i,v,label]=t.children, tracks=id===s.uid?s.tracks:s.pcs[id]?.tracks||[];
+    if(!t){
+      t=el('div','','tile'+(id===s.uid?' me':''));
+      t.dataset.id=id;
+      const v=el('video');v.autoplay=v.playsInline=v.muted=true;
+      const hint=el('div','Klik untuk sematkan','pin-hint');
+      const hb=el('div','✋','hand-badge');hb.hidden=true;
+      t.append(el('i'),v,hint,hb,el('span','','name-tag'));
+      t.onclick=()=>{s.pinId=(s.pinId===id?null:id);render()};
+      $('grid').append(t);
+    }
+    t.classList.toggle('pinned',s.pinId===id);
+    const [i,v,hint,hb,label]=t.children, tracks=id===s.uid?s.tracks:s.pcs[id]?.tracks||[];
     play(v,p.cam&&tracks[1]||null);v.hidden=!v.track;i.textContent=(p.name||'?')[0].toUpperCase();
+    hint.textContent=s.pinId===id?'Lepas sematan':'Sematkan video';
+    hb.hidden=!p.hand;
     label.textContent=p.name+(id===s.uid?' (Anda)':'')+(id===s.host?' • Host':'')+(p.mic?'':' 🔇');
     if(p.scr&&(s.share||id===s.host)&&tracks[2])shared=tracks[2];
   }
-  const big=!!shared&&!s.showVideo;
-  play($('screen').querySelector('video'),shared);
-  $('screen').hidden=!big;$('stage').classList.toggle('sharing',big);
+  const pinnedEntry=s.pinId?all.find(a=>a[0]===s.pinId):null;
+  const pinnedTrack=pinnedEntry?(pinnedEntry[0]===s.uid?s.tracks[1]:s.pcs[pinnedEntry[0]]?.tracks[1]):null;
+  const showScreen=!!shared&&!s.showVideo&&!s.pinId;
+  const showPin=!showScreen&&!!pinnedEntry&&!!pinnedTrack;
+  const big=showScreen||showPin;
+  const screenBox=$('screen');
+  screenBox.classList.toggle('me-pin',showPin&&pinnedEntry[0]===s.uid);
+  play(screenBox.querySelector('video'),showPin?pinnedTrack:(showScreen?shared:null));
+  screenBox.hidden=!big;$('stage').classList.toggle('sharing',big);
+  $('unpin').hidden=!showPin;
+  $('pinLabel').hidden=!showPin;
+  if(showPin)$('pinLabel').textContent='📌 '+pinnedEntry[1].name+(pinnedEntry[0]===s.uid?' (Anda)':'');
   $('grid').style.gridTemplateColumns=`repeat(${Math.min(Math.ceil(Math.sqrt(all.length)),innerWidth<760?2:4)},1fr)`;
-  $('view').hidden=!shared;$('view').textContent=big?'Lihat video':'Lihat layar';
+  $('view').hidden=!shared;$('view').textContent=showScreen?'Lihat video':'Lihat layar';
   for(const [id,lbl,k,a,b] of [['mic','micLbl','mic','Mikrofon','Mik mati'],['cam','camLbl','cam','Kamera','Kam mati']]){
     $(lbl).textContent=s.me[k]?a:b;
     $(id).classList.toggle('off',!s.me[k]);
   }
+  $('hand').classList.toggle('warn',!!s.me.hand);
+  $('handLbl').textContent=s.me.hand?'Turunkan':'Angkat';
   $('share').disabled=!navigator.mediaDevices.getDisplayMedia||!(host||s.share);
   $('shareLbl').textContent=s.me.scr?'Stop layar':'Layar';
   $('allowBox').hidden=!host;$('allow').checked=s.share;
+  $('muteAll').hidden=!host||Object.keys(s.peers).length===0;
   $('pLbl').textContent=`Peserta (${all.length})`;
   $('plist').replaceChildren(...all.map(([id,p])=>{
-    const row=el('div','','row');row.append(el('b',p.name+(id===s.host?' (Host)':'')));
+    const row=el('div','','row');
+    row.append(el('b',(p.hand?'✋ ':'')+p.name+(id===s.host?' (Host)':'')));
     if(host&&id!==s.uid){
       const m=el('button','Bisukan');m.disabled=!p.mic;m.onclick=run(()=>s.ref.child('cmd/'+id).set(Date.now()));
       const k=el('button','Keluarkan','bad');k.onclick=run(async()=>{await s.ref.child('banned/'+id).set(true);await s.ref.child('peers/'+id).remove()});
@@ -617,7 +841,7 @@ function render(){
     return row;
   }));
 }
-function note(t){$('msgs').append(el('p',t,'note'));status(t);setTimeout(()=>{if($('status').textContent===t)status()},3000)}
+function note(t){$('msgs').append(el('p',t,'note'));toast(t)}
 function addMsg(m,s){
   const isMe=m.from===s.uid;
   const p=el('div','','chat-msg'+(isMe?' me':''));
@@ -630,26 +854,47 @@ $('send').onsubmit=run(async e=>{
   $('msg').value='';await S.ref.child('msgs').push({from:S.uid,name:S.me.name,text});
 });
 $('allow').onchange=run(()=>S.ref.child('share').set($('allow').checked));
-$('view').onclick=()=>{S.showVideo=!S.showVideo;render()};
+$('muteAll').onclick=run(async()=>{
+  const s=S;if(!s||s.uid!==s.host)return;
+  const ids=Object.keys(s.peers).filter(id=>s.peers[id].mic);
+  if(!ids.length)return toast('Semua peserta sudah dibisukan');
+  await Promise.all(ids.map(id=>s.ref.child('cmd/'+id).set(Date.now())));
+  toast(`Membisukan ${ids.length} peserta`);
+});
+$('unpin').onclick=()=>{if(S){S.pinId=null;render()}};
+$('view').onclick=()=>{if(S){S.showVideo=!S.showVideo;S.pinId=null;render()}};
 $('full').onclick=()=>{const b=$('screen');if(document.fullscreenElement)document.exitFullscreen();else if(b.requestFullscreen)b.requestFullscreen();else b.querySelector('video').webkitEnterFullscreen?.()};
 $('sound').onclick=()=>{ac.resume();document.querySelectorAll('body>audio').forEach(a=>a.play().catch(()=>{}));$('sound').hidden=true};
 $('leave').onclick=leave;
-$('copy').onclick=run(async()=>{await navigator.clipboard.writeText(location.href);note('Link undangan disalin')});
+$('copy').onclick=run(async()=>{await navigator.clipboard.writeText(location.href);toast('Link undangan disalin')});
 function panel(id){
   const open=id&&$(id).hidden;
-  $('people').hidden=$('chat').hidden=true;
-  $('bPeople').classList.remove('active-panel');
-  $('bChat').classList.remove('active-panel');
+  ['people','chat','devices'].forEach(p=>$(p).hidden=true);
+  ['bPeople','bChat','bDevices'].forEach(b=>$(b).classList.remove('active-panel'));
   if(open){
     $(id).hidden=false;
-    $(id==='people'?'bPeople':'bChat').classList.add('active-panel');
+    const map={people:'bPeople',chat:'bChat',devices:'bDevices'};
+    $(map[id]).classList.add('active-panel');
     if(id==='chat'){unread=0;$('cLbl').textContent='Chat'}
+    if(id==='devices')loadDevices().catch(()=>{});
   }
 }
 $('bPeople').onclick=()=>panel('people');
 $('bChat').onclick=()=>panel('chat');
+$('bDevices').onclick=()=>panel('devices');
 $('closePeople').onclick=()=>panel(null);
 $('closeChat').onclick=()=>panel(null);
+$('closeDevices').onclick=()=>panel(null);
+
+addEventListener('keydown',e=>{
+  if(!S)return;
+  const tag=e.target.tagName;
+  if(tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT'||e.ctrlKey||e.metaKey||e.altKey)return;
+  const k=e.key.toLowerCase();
+  if(k==='m')toggle(0).catch(err=>toast(msg(err)));
+  else if(k==='v')toggle(1).catch(err=>toast(msg(err)));
+  else if(k==='h')toggleHand().catch(err=>toast(msg(err)));
+});
 addEventListener('resize',render);
 </script>
 </body>
